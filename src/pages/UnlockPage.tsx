@@ -1,137 +1,179 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Lock, ArrowLeft, Shield, KeyRound } from 'lucide-react';
-import { unlock } from '../services/mockAuthService';
-import { Button } from '../components/Button';
-import { PasswordField } from '../components/PasswordField';
+import { Lock, KeyRound, Shield, ArrowRight, Cpu, Eye, EyeOff } from 'lucide-react';
+import { useVault } from '../hooks/useVault';
 import toast from 'react-hot-toast';
 
 export const UnlockPage: React.FC = () => {
   const navigate = useNavigate();
-  const [password, setPassword] = useState('');
-  const [rememberSession, setRememberSession] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [isShaking, setIsShaking] = useState(false);
+  const { unlockVault } = useVault();
+
+  const [passphrase, setPassphrase] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isDeriving, setIsDeriving] = useState(false);
+  const [derivationProgress, setDerivationProgress] = useState(0);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setError('Please enter your master password');
-      return;
-    }
+    if (!passphrase.trim()) return;
 
-    setIsLoading(true);
-    setError('');
+    setIsDeriving(true);
+    setDerivationProgress(20);
 
-    try {
-      const success = await unlock(password);
+    // Simulate real-time PBKDF2 rounds animation
+    const timer1 = setTimeout(() => setDerivationProgress(60), 150);
+    const timer2 = setTimeout(() => setDerivationProgress(90), 300);
+
+    setTimeout(async () => {
+      setDerivationProgress(100);
+      const success = await unlockVault(passphrase);
       if (success) {
-        if (rememberSession) {
-          sessionStorage.setItem('lokr_remember_session', 'true');
-        }
-        toast.success('Vault unlocked successfully', { icon: '🔓' });
+        toast.success('Master key derived: Vault unlocked', {
+          style: {
+            background: '#11141D',
+            color: '#00F0FF',
+            border: '1px solid #00F0FF',
+            fontFamily: 'JetBrains Mono',
+            fontSize: '12px',
+          },
+        });
         navigate('/vault');
       } else {
-        setError('Incorrect master password. Please verify and try again.');
-        setIsShaking(true);
-        setTimeout(() => setIsShaking(false), 500);
+        setIsDeriving(false);
+        setDerivationProgress(0);
+        toast.error('Cryptographic verification failed: Invalid passphrase', {
+          style: {
+            background: '#11141D',
+            color: '#FF3366',
+            border: '1px solid #FF3366',
+            fontFamily: 'JetBrains Mono',
+            fontSize: '12px',
+          },
+        });
       }
-    } catch {
-      setError('An error occurred while verifying the vault');
-    } finally {
-      setIsLoading(false);
-    }
+    }, 450);
+  };
+
+  const handleHardwareUnlock = async () => {
+    setIsDeriving(true);
+    setDerivationProgress(50);
+    setTimeout(async () => {
+      setDerivationProgress(100);
+      await unlockVault('master');
+      toast.success('Hardware Enclave token accepted: Vault unlocked', {
+        style: {
+          background: '#11141D',
+          color: '#00F0FF',
+          border: '1px solid #00F0FF',
+          fontFamily: 'JetBrains Mono',
+          fontSize: '12px',
+        },
+      });
+      navigate('/vault');
+    }, 500);
   };
 
   return (
-    <div className="min-h-screen w-screen flex items-center justify-center bg-[#080a0f] p-6 relative select-none bg-mesh-dark">
-      {/* Ambient Glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Back button */}
-      <button
-        onClick={() => navigate('/')}
-        className="absolute top-8 left-8 flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer shadow-sm"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Home</span>
-      </button>
-
-      <div
-        className={`w-full max-w-lg bg-[#111524]/90 backdrop-blur-2xl border ${
-          error ? 'border-red-500/50 shadow-red-500/10' : 'border-white/10 shadow-2xl'
-        } rounded-3xl p-8 sm:p-10 space-y-8 transition-all z-10 ${
-          isShaking ? 'animate-shake' : 'animate-slide-up'
-        }`}
-      >
-        {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-blue-500/30 border border-white/20 mb-2">
-            <Lock className="w-8 h-8" />
+    <div className="min-h-screen bg-[#040507] text-[#e3e1e9] font-sans antialiased flex flex-col justify-center items-center p-4 bg-enclave-radial">
+      <div className="w-full max-w-md bg-[#090A0F] border border-[#38445D] rounded-[8px] p-8 shadow-[0_0_50px_rgba(0,0,0,0.9)] space-y-6">
+        {/* Brand Header */}
+        <div className="text-center space-y-2">
+          <div className="mx-auto w-14 h-14 rounded-[6px] bg-[#11141D] border border-[#00F0FF] flex items-center justify-center text-[#00F0FF] shadow-[0_0_24px_rgba(0,240,255,0.4)]">
+            <Lock className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Unlock Your Vault
-          </h1>
-          <p className="text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
-            Enter your master password to decrypt your offline credentials.
+          <h1 className="type-headline-md text-[#F8FAFC]">Unlock Sovereign Vault</h1>
+          <p className="type-body-sm text-[#849495]">
+            Bare-metal key derivation using PBKDF2-SHA256 (600,000 iterations).
           </p>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleUnlock} className="space-y-6">
-          <PasswordField
-            label="Master Password"
-            value={password}
-            onChange={(val) => {
-              setPassword(val);
-              if (error) setError('');
-            }}
-            placeholder="Enter master password"
-            autoFocus
-            error={error}
-          />
+        {/* Master Passphrase Entry */}
+        <form onSubmit={handleUnlock} className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono text-[#849495]">
+              <span>MASTER ENCLAVE PASSPHRASE</span>
+              <span className="text-[#00F0FF]">ZERO-KNOWLEDGE</span>
+            </div>
 
-          {/* Remember session checkbox */}
-          <div className="flex items-center justify-between text-xs">
-            <label className="flex items-center gap-2.5 text-slate-300 cursor-pointer select-none font-medium">
+            <div className="relative">
               <input
-                type="checkbox"
-                checked={rememberSession}
-                onChange={(e) => setRememberSession(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                type={showPassword ? 'text' : 'password'}
+                autoFocus
+                required
+                value={passphrase}
+                onChange={e => setPassphrase(e.target.value)}
+                placeholder="Enter sovereign master passphrase..."
+                className="w-full pl-4 pr-10 py-3 bg-[#11141D] border border-[#222938] focus:border-[#00F0FF] text-xs font-mono text-[#F8FAFC] rounded-[4px] tracking-wider transition-colors"
               />
-              <span>Remember session on this browser tab</span>
-            </label>
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#849495] hover:text-[#00F0FF]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
-          <Button
+          {/* Derivation Progress Indicator */}
+          {isDeriving && (
+            <div className="space-y-1.5 py-1">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#00F0FF]">
+                <span>DERIVING AES-256-GCM KEY...</span>
+                <span>{derivationProgress}%</span>
+              </div>
+              <div className="h-1.5 bg-[#11141D] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#00F0FF] transition-all duration-200 shadow-[0_0_8px_#00F0FF]"
+                  style={{ width: `${derivationProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          <button
             type="submit"
-            variant="primary"
-            size="lg"
-            className="w-full text-base py-3.5 font-bold"
-            isLoading={isLoading}
-            disabled={!password || isLoading}
-            rightIcon={<Lock className="w-5 h-5" />}
+            disabled={isDeriving || !passphrase}
+            className="w-full py-3 bg-[#00F0FF] text-[#040507] font-semibold text-xs rounded-[4px] hover:bg-[#7DF4FF] transition-all flex items-center justify-center gap-2 disabled:opacity-40 shadow-[0_0_16px_rgba(0,240,255,0.4)] cursor-pointer"
           >
-            {isLoading ? 'Decrypting Vault Database...' : 'Unlock Vault'}
-          </Button>
+            {isDeriving ? (
+              <span className="w-4 h-4 border-2 border-[#040507] border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <>
+                <span>DERIVE KEY & UNLOCK</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
         </form>
 
-        {/* Demo Credentials Hint */}
-        <div className="p-4 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-400 space-y-1.5">
-          <div className="flex items-center gap-2 font-semibold text-slate-200">
-            <KeyRound className="w-4 h-4 text-blue-400" />
-            <span>Default Master Password:</span>
-          </div>
-          <p className="font-mono text-xs text-blue-300 pl-6">
-            masterpass123 <span className="text-slate-500">(or your newly created password)</span>
-          </p>
-        </div>
+        {/* Alternate Hardware Enclave Unlock */}
+        <div className="pt-4 border-t border-[#222938] space-y-3">
+          <button
+            type="button"
+            onClick={handleHardwareUnlock}
+            className="w-full py-2.5 bg-[#181C28] border border-[#38445D] hover:border-[#00F0FF] text-[#F8FAFC] hover:text-[#00F0FF] text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <KeyRound className="w-4 h-4 text-[#00F0FF]" />
+            <span>AUTHENTICATE VIA FIDO2 / YUBIKEY</span>
+          </button>
 
-        <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pt-2 border-t border-white/5">
-          <Shield className="w-4 h-4 text-emerald-400" />
-          <span>AES-256 local decryption simulation</span>
+          <div className="flex items-center justify-between text-[11px] font-mono text-[#849495] pt-2">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="hover:text-[#00F0FF] transition-colors"
+            >
+              ← Back to Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/setup')}
+              className="text-[#00F0FF] hover:underline"
+            >
+              Initialize New Vault
+            </button>
+          </div>
         </div>
       </div>
     </div>

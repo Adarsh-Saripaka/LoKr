@@ -1,51 +1,31 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect } from 'react';
+import { useVault } from './useVault';
 import { useSettingsContext } from '../context/SettingsContext';
 
-/**
- * useAutoLock — Tracks user activity and triggers lock after inactivity.
- */
-export function useAutoLock(onLock: () => void) {
-  const { autoLockMinutes } = useSettingsContext();
-  const [isLocked, setIsLocked] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const resetTimer = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-
-    // autoLockMinutes of 0 means "never"
-    if (autoLockMinutes <= 0) return;
-
-    timerRef.current = setTimeout(() => {
-      setIsLocked(true);
-      onLock();
-    }, autoLockMinutes * 60 * 1000);
-  }, [autoLockMinutes, onLock]);
-
-  const unlock = useCallback(() => {
-    setIsLocked(false);
-    resetTimer();
-  }, [resetTimer]);
-
-  const lockNow = useCallback(() => {
-    setIsLocked(true);
-    onLock();
-  }, [onLock]);
+export function useAutoLock() {
+  const { lockVault } = useVault();
+  const { settings } = useSettingsContext();
 
   useEffect(() => {
-    const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'];
+    const minutes = settings.autoLockMinutes;
+    if (!minutes || minutes <= 0) return;
 
-    const handleActivity = () => {
-      if (!isLocked) resetTimer();
+    let timeout: ReturnType<typeof setTimeout>;
+
+    const resetTimer = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        lockVault();
+      }, minutes * 60 * 1000);
     };
 
-    events.forEach((event) => window.addEventListener(event, handleActivity, { passive: true }));
+    const events = ['mousemove', 'keydown', 'mousedown', 'touchstart'];
+    events.forEach(e => window.addEventListener(e, resetTimer));
     resetTimer();
 
     return () => {
-      events.forEach((event) => window.removeEventListener(event, handleActivity));
-      if (timerRef.current) clearTimeout(timerRef.current);
+      clearTimeout(timeout);
+      events.forEach(e => window.removeEventListener(e, resetTimer));
     };
-  }, [resetTimer, isLocked]);
-
-  return { isLocked, unlock, lockNow, resetTimer };
+  }, [settings.autoLockMinutes, lockVault]);
 }

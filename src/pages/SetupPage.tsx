@@ -1,149 +1,219 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ShieldAlert, ArrowLeft, KeyRound, Check, Shield } from 'lucide-react';
-import { createMasterPassword } from '../services/mockAuthService';
-import { calculatePasswordStrength } from '../services/mockCryptoService';
-import { Button } from '../components/Button';
-import { PasswordField } from '../components/PasswordField';
-import { StrengthMeter } from '../components/StrengthMeter';
+import {
+  Shield,
+  Lock,
+  KeyRound,
+  CheckCircle2,
+  RefreshCw,
+  Copy,
+  Check,
+  ArrowRight,
+  Download,
+} from 'lucide-react';
+import { generatePassword, generateSeedPhrase } from '../services/webCryptoService';
+import { useVault } from '../hooks/useVault';
+import { EntropyMeter } from '../components/EntropyMeter';
 import toast from 'react-hot-toast';
 
 export const SetupPage: React.FC = () => {
   const navigate = useNavigate();
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const { unlockVault } = useVault();
 
-  const strength = calculatePasswordStrength(password);
-  const isMatch = password.length > 0 && password === confirmPassword;
-  const isStrongEnough = strength.score >= 2;
-  const canSubmit = isMatch && isStrongEnough && acknowledged && !isLoading;
+  const [step, setStep] = useState<1 | 2>(1);
+  const [masterPassword, setMasterPassword] = useState(() =>
+    generatePassword({ length: 28, symbols: true, digits: true })
+  );
+  const [seedPhrase] = useState(() => generateSeedPhrase(12));
+  const [confirmedBackup, setConfirmedBackup] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSubmit) return;
+  const handleCopySeed = () => {
+    navigator.clipboard.writeText(seedPhrase.join(' '));
+    setIsCopied(true);
+    toast.success('12-word recovery phrase copied', {
+      style: {
+        background: '#11141D',
+        color: '#00F0FF',
+        border: '1px solid #00F0FF',
+        fontFamily: 'JetBrains Mono',
+        fontSize: '12px',
+      },
+    });
+    setTimeout(() => setIsCopied(false), 500);
+  };
 
-    setIsLoading(true);
-    setError('');
+  const handleDownloadEmergencyKit = () => {
+    const kitText = `═══════════════════════════════════════════════════════════════
+LOKR SOVEREIGN CRYPTOGRAPHIC VAULT — EMERGENCY RECOVERY KIT
+═══════════════════════════════════════════════════════════════
+Generated: ${new Date().toISOString()}
 
-    try {
-      await createMasterPassword(password);
-      toast.success('Master password set! Vault initialized.', { icon: '🛡️' });
-      navigate('/vault');
-    } catch {
-      setError('Failed to create master password. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
+MASTER PASSPHRASE:
+${masterPassword}
+
+12-WORD BIP-39 EMERGENCY RECOVERY SEED:
+${seedPhrase.join(' ')}
+
+SECURITY NOTICE:
+Store this document in an offline, air-gapped physical location.
+loKr is zero-knowledge: no central servers can recover this seed.
+═══════════════════════════════════════════════════════════════`;
+
+    const blob = new Blob([kitText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lokr-emergency-kit-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setConfirmedBackup(true);
+  };
+
+  const handleCompleteSetup = async () => {
+    await unlockVault(masterPassword);
+    toast.success('Sovereign Vault initialized and sealed.', {
+      style: {
+        background: '#11141D',
+        color: '#10B981',
+        border: '1px solid #10B981',
+        fontFamily: 'JetBrains Mono',
+        fontSize: '12px',
+      },
+    });
+    navigate('/vault');
   };
 
   return (
-    <div className="min-h-screen w-screen flex items-center justify-center bg-[#080a0f] p-6 relative select-none bg-mesh-dark">
-      {/* Ambient Glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Back button */}
-      <button
-        onClick={() => navigate('/')}
-        className="absolute top-8 left-8 flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer shadow-sm"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Home</span>
-      </button>
-
-      <div className="w-full max-w-lg bg-[#111524]/90 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl p-8 sm:p-10 space-y-8 animate-slide-up z-10">
+    <div className="min-h-screen bg-[#040507] text-[#e3e1e9] font-sans antialiased flex flex-col justify-center items-center p-4 bg-enclave-radial">
+      <div className="w-full max-w-xl bg-[#090A0F] border border-[#38445D] rounded-[8px] p-8 shadow-[0_0_50px_rgba(0,0,0,0.9)] space-y-6">
         {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-blue-500/30 border border-white/20 mb-2">
-            <KeyRound className="w-8 h-8" />
+        <div className="flex items-center gap-3 border-b border-[#222938] pb-4">
+          <div className="w-10 h-10 rounded-[4px] bg-[#11141D] border border-[#00F0FF] flex items-center justify-center text-[#00F0FF]">
+            <Shield className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Create Master Password
-          </h1>
-          <p className="text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
-            This password is the master encryption key to your entire local database.
-          </p>
+          <div>
+            <h1 className="type-headline-md text-[#F8FAFC]">Initialize Sovereign Enclave</h1>
+            <p className="text-[10px] font-mono text-[#849495]">STEP {step} OF 2: {step === 1 ? 'MASTER PASSPHRASE' : 'EMERGENCY RECOVERY KIT'}</p>
+          </div>
         </div>
 
-        {/* Warning Callout */}
-        <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs space-y-2 flex items-start gap-3.5 shadow-sm">
-          <ShieldAlert className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <span className="font-bold text-sm text-amber-300 block">
-              Zero-Knowledge Warning: No Recovery
-            </span>
-            <p className="text-xs text-amber-200/90 leading-relaxed">
-              loKr never transmits your password. If you lose or forget it, your encrypted credentials cannot be recovered by anyone.
+        {step === 1 ? (
+          <div className="space-y-5">
+            <p className="type-body-sm text-[#849495]">
+              Generate or define your high-entropy master passphrase. This passphrase is used client-side to derive your AES-256-GCM encryption key.
             </p>
-          </div>
-        </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="space-y-3">
-            <PasswordField
-              label="Master Password"
-              value={password}
-              onChange={(val) => {
-                setPassword(val);
-                if (error) setError('');
-              }}
-              placeholder="Enter at least 8 strong characters..."
-              autoFocus
-            />
-            {password && (
-              <div className="pt-1">
-                <StrengthMeter score={strength.score} label={strength.label} />
+            {/* Master passphrase box */}
+            <div className="space-y-2 bg-[#11141D] border border-[#222938] p-4 rounded-[6px]">
+              <div className="flex items-center justify-between text-xs font-mono text-[#849495]">
+                <span className="type-label-caps text-[#00F0FF]">MASTER PASSPHRASE</span>
+                <button
+                  type="button"
+                  onClick={() => setMasterPassword(generatePassword({ length: 28 }))}
+                  className="flex items-center gap-1 text-[#00F0FF] hover:underline"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>REGENERATE</span>
+                </button>
               </div>
-            )}
+
+              <input
+                type="text"
+                value={masterPassword}
+                onChange={e => setMasterPassword(e.target.value)}
+                className="w-full px-3 py-2 bg-[#090A0F] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px] tracking-wider"
+              />
+
+              <EntropyMeter password={masterPassword} />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="w-full py-3 bg-[#00F0FF] text-[#040507] font-semibold text-xs rounded-[4px] hover:bg-[#7DF4FF] transition-all flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(0,240,255,0.4)] cursor-pointer"
+            >
+              <span>PROCEED TO RECOVERY KIT</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
+        ) : (
+          <div className="space-y-5">
+            <p className="type-body-sm text-[#849495]">
+              Write down your 12-word emergency recovery seed. If you ever lose your master passphrase, this seed is the ONLY mathematical key to re-derive your vault.
+            </p>
 
-          <PasswordField
-            label="Confirm Master Password"
-            value={confirmPassword}
-            onChange={(val) => {
-              setConfirmPassword(val);
-              if (error) setError('');
-            }}
-            placeholder="Re-enter your master password"
-            error={
-              confirmPassword && !isMatch
-                ? 'Passwords do not match'
-                : undefined
-            }
-          />
+            {/* Seed Phrase Grid */}
+            <div className="p-4 bg-[#11141D] border border-[#222938] rounded-[6px] space-y-3">
+              <div className="flex items-center justify-between text-xs font-mono text-[#849495]">
+                <span className="type-label-caps text-[#10B981]">12-WORD BIP-39 MNEMONIC</span>
+                <button
+                  type="button"
+                  onClick={handleCopySeed}
+                  className="flex items-center gap-1 text-[#00F0FF] hover:underline"
+                >
+                  {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{isCopied ? 'COPIED' : 'COPY ALL'}</span>
+                </button>
+              </div>
 
-          {/* Acknowledgment Checkbox */}
-          <label className="flex items-start gap-3.5 p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:border-white/20 cursor-pointer select-none transition-all">
-            <input
-              type="checkbox"
-              checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500 cursor-pointer"
-            />
-            <span className="text-xs text-slate-300 font-medium leading-relaxed">
-              I understand that loKr cannot recover my vault if I lose this master password.
-            </span>
-          </label>
+              <div className="grid grid-cols-3 gap-2">
+                {seedPhrase.map((word, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2 bg-[#090A0F] border border-[#222938] rounded-[4px] text-xs font-mono flex items-center gap-2 text-[#F8FAFC]"
+                  >
+                    <span className="text-[#849495] text-[10px] w-4">{idx + 1}.</span>
+                    <span className="font-semibold text-[#00F0FF]">{word}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-          {error && (
-            <p className="text-xs text-red-400 font-semibold text-center">{error}</p>
-          )}
+            {/* Download Emergency Kit Button */}
+            <button
+              type="button"
+              onClick={handleDownloadEmergencyKit}
+              className="w-full py-2.5 bg-[#181C28] border border-[#38445D] hover:border-[#00F0FF] text-[#F8FAFC] hover:text-[#00F0FF] text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[#00F0FF]" />
+              <span>DOWNLOAD EMERGENCY RECOVERY KIT (.TXT)</span>
+            </button>
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            className="w-full text-base py-3.5 font-bold"
-            disabled={!canSubmit}
-            isLoading={isLoading}
-            rightIcon={<Check className="w-5 h-5" />}
-          >
-            {isLoading ? 'Generating Keys & Initializing...' : 'Create Master Vault'}
-          </Button>
-        </form>
+            {/* Confirmation Checkbox */}
+            <label className="flex items-start gap-2.5 text-xs font-mono text-[#b9cacb] cursor-pointer pt-2">
+              <input
+                type="checkbox"
+                checked={confirmedBackup}
+                onChange={e => setConfirmedBackup(e.target.checked)}
+                className="mt-0.5 accent-[#00F0FF]"
+              />
+              <span>
+                I have securely saved my master passphrase and emergency recovery seed offline.
+              </span>
+            </label>
+
+            {/* Finalization Action */}
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="text-xs font-mono text-[#849495] hover:text-[#e3e1e9]"
+              >
+                ← Back
+              </button>
+
+              <button
+                type="button"
+                disabled={!confirmedBackup}
+                onClick={handleCompleteSetup}
+                className="px-6 py-2.5 bg-[#00F0FF] text-[#040507] font-semibold text-xs rounded-[4px] hover:bg-[#7DF4FF] transition-all disabled:opacity-30 shadow-[0_0_16px_rgba(0,240,255,0.4)] cursor-pointer"
+              >
+                SEAL ENCLAVE & LAUNCH VAULT
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

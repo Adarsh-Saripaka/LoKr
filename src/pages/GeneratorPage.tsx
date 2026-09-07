@@ -1,190 +1,307 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
-  Dices,
+  ArrowLeft,
+  RefreshCw,
   Copy,
   Check,
-  RefreshCw,
+  Zap,
+  Shield,
   Sliders,
-  ShieldCheck,
-  CheckSquare,
-  Square,
   Sparkles,
 } from 'lucide-react';
-import { usePasswordGenerator } from '../hooks/usePasswordGenerator';
-import { useClipboard } from '../hooks/useClipboard';
-import { StrengthMeter } from '../components/StrengthMeter';
-import { Button } from '../components/Button';
+import {
+  generatePassword,
+  generatePassphrase,
+  generateSeedPhrase,
+  generateHexKey,
+} from '../services/webCryptoService';
+import { EntropyMeter } from '../components/EntropyMeter';
+import toast from 'react-hot-toast';
 
 export const GeneratorPage: React.FC = () => {
-  const { password, strength, config, generate, updateConfig } =
-    usePasswordGenerator();
-  const { copy, isCopied, secondsRemaining } = useClipboard();
+  const navigate = useNavigate();
 
-  const handleToggle = (key: keyof typeof config) => {
-    if (key !== 'length') {
-      const activeCount = [
-        config.uppercase,
-        config.lowercase,
-        config.digits,
-        config.symbols,
-      ].filter(Boolean).length;
+  const [mode, setMode] = useState<'password' | 'passphrase' | 'seed' | 'hex'>('password');
+  const [length, setLength] = useState(24);
+  const [uppercase, setUppercase] = useState(true);
+  const [lowercase, setLowercase] = useState(true);
+  const [digits, setDigits] = useState(true);
+  const [symbols, setSymbols] = useState(true);
 
-      if (activeCount <= 1 && config[key]) {
-        return;
-      }
+  const [wordCount, setWordCount] = useState(5);
+  const [separator, setSeparator] = useState('-');
+  const [seedWords, setSeedWords] = useState<12 | 24>(12);
+
+  const [generatedSecret, setGeneratedSecret] = useState(() =>
+    generatePassword({ length: 24, uppercase: true, lowercase: true, digits: true, symbols: true })
+  );
+  const [isCopied, setIsCopied] = useState(false);
+
+  const handleGenerate = () => {
+    let result = '';
+    if (mode === 'password') {
+      result = generatePassword({ length, uppercase, lowercase, digits, symbols });
+    } else if (mode === 'passphrase') {
+      result = generatePassphrase(wordCount, separator);
+    } else if (mode === 'seed') {
+      result = generateSeedPhrase(seedWords).join(' ');
+    } else if (mode === 'hex') {
+      result = generateHexKey(32);
     }
-    updateConfig({ [key]: !config[key] });
+    setGeneratedSecret(result);
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(generatedSecret);
+    setIsCopied(true);
+    toast.success('High-entropy secret committed to clipboard', {
+      style: {
+        background: '#11141D',
+        color: '#00F0FF',
+        border: '1px solid #00F0FF',
+        fontFamily: 'JetBrains Mono',
+        fontSize: '12px',
+      },
+    });
+    setTimeout(() => setIsCopied(false), 500);
   };
 
   return (
-    <div className="flex-1 p-8 md:p-12 max-w-3xl mx-auto w-full space-y-8 animate-fade-in">
-      {/* Header */}
-      <div className="space-y-1 pb-2 border-b border-white/5">
+    <div className="min-h-screen bg-[#040507] text-[#e3e1e9] font-sans antialiased flex flex-col">
+      {/* ─── Header ─── */}
+      <header className="p-4 bg-[#090A0F] border-b border-[#222938] flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-blue-500/15 border border-blue-400/30 flex items-center justify-center text-blue-400 shadow-md">
-            <Dices className="w-5 h-5" />
-          </div>
-          <h1 className="text-3xl font-black text-white tracking-tight">
-            Password Generator
-          </h1>
-        </div>
-        <p className="text-xs text-slate-400 pl-13">
-          Generate cryptographically random passwords tailored to any complexity rules.
-        </p>
-      </div>
-
-      {/* Main Generator Card */}
-      <div className="bg-[#121627]/90 backdrop-blur-xl border border-white/10 rounded-3xl p-8 sm:p-10 space-y-8 shadow-2xl">
-        {/* Large Monospace Password Display */}
-        <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Generated Password
-            </span>
-            <span className="text-xs font-mono font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-400/20">
-              {password.length} characters
-            </span>
-          </div>
-
-          <p className="text-2xl sm:text-3xl font-mono text-white font-bold tracking-wider break-all select-all py-2 leading-tight">
-            {password}
-          </p>
-
-          <StrengthMeter score={strength.score} label={strength.label} />
-        </div>
-
-        {/* Action Buttons: Regenerate & Copy */}
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full sm:flex-1"
-            onClick={generate}
-            leftIcon={<RefreshCw className="w-5 h-5" />}
+          <button
+            type="button"
+            onClick={() => navigate('/vault')}
+            className="p-1.5 text-[#00F0FF] bg-[#11141D] border border-[#222938] hover:border-[#00F0FF] rounded-[4px] transition-colors"
           >
-            Regenerate
-          </Button>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div>
+            <h1 className="type-headline-sm text-[#F8FAFC]">Cryptographic Entropy Generator</h1>
+            <p className="text-[10px] font-mono text-[#849495]">CLIENT-SIDE QUANTUM PSEUDORANDOM GENERATOR</p>
+          </div>
+        </div>
+      </header>
 
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full sm:flex-1 font-bold shadow-xl shadow-blue-500/30"
-            onClick={() => copy(password, 'Generated password')}
-            leftIcon={isCopied ? <Check className="w-5 h-5 text-emerald-300" /> : <Copy className="w-5 h-5" />}
-          >
-            {isCopied ? 'Copied to Clipboard!' : 'Copy Password'}
-          </Button>
+      {/* ─── Main Content ─── */}
+      <main className="flex-1 max-w-4xl w-full mx-auto p-6 space-y-6">
+        {/* Mode Selector */}
+        <div className="grid grid-cols-4 gap-2 p-1.5 bg-[#090A0F] border border-[#222938] rounded-[6px]">
+          {(['password', 'passphrase', 'seed', 'hex'] as const).map(m => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                setTimeout(handleGenerate, 0);
+              }}
+              className={`py-2 text-xs font-mono uppercase rounded-[4px] transition-all ${
+                mode === m
+                  ? 'bg-[#00F0FF] text-[#040507] font-semibold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
+                  : 'text-[#849495] hover:text-[#e3e1e9]'
+              }`}
+            >
+              {m}
+            </button>
+          ))}
         </div>
 
-        {isCopied && secondsRemaining > 0 && (
-          <p className="text-xs text-amber-300 font-bold text-center animate-pulse px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 max-w-xs mx-auto">
-            Auto-clearing clipboard in {secondsRemaining}s
-          </p>
-        )}
-
-        {/* Config: Length Slider & Character Set Toggles */}
-        <div className="space-y-6 pt-6 border-t border-white/10">
-          {/* Length Slider */}
-          <div className="space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="font-bold text-white flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-blue-400" />
-                Password Length
-              </span>
-              <span className="font-mono font-extrabold text-base text-blue-400 bg-blue-500/15 px-3 py-1 rounded-lg border border-blue-400/30">
-                {config.length}
-              </span>
-            </div>
-
-            <input
-              type="range"
-              min={8}
-              max={64}
-              value={config.length}
-              onChange={(e) => updateConfig({ length: Number(e.target.value) })}
-              className="w-full h-2.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
-            />
-            <div className="flex justify-between text-xs text-slate-400 font-mono">
-              <span>8 min</span>
-              <span className="text-blue-400 font-semibold">16 (Recommended)</span>
-              <span>32</span>
-              <span>64 max</span>
-            </div>
+        {/* Generated Secret Card */}
+        <div className="p-6 bg-[#090A0F] border border-[#38445D] rounded-[8px] space-y-4 shadow-2xl">
+          <div className="flex items-center justify-between text-xs font-mono text-[#849495]">
+            <span className="type-label-caps text-[#00F0FF]">GENERATED SECRET PAYLOAD</span>
+            <span>{generatedSecret.length} CHARACTERS</span>
           </div>
 
-          {/* Character Sets */}
-          <div className="space-y-3">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-              Character Types
-            </span>
+          <div className="p-4 bg-[#11141D] border border-[#222938] rounded-[6px] type-mono-lg text-[#00F0FF] break-all select-all font-semibold leading-relaxed">
+            {generatedSecret}
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { key: 'uppercase', label: 'Uppercase Letters', example: 'A-Z (ABC...)' },
-                { key: 'lowercase', label: 'Lowercase Letters', example: 'a-z (abc...)' },
-                { key: 'digits', label: 'Numbers / Digits', example: '0-9 (123...)' },
-                { key: 'symbols', label: 'Special Symbols', example: '!@#$%^&*()...' },
-              ].map((item) => {
-                const isChecked = config[item.key as keyof typeof config] as boolean;
-                return (
+          <div className="flex items-center justify-between pt-2">
+            <button
+              type="button"
+              onClick={handleGenerate}
+              className="flex items-center gap-2 px-4 py-2 bg-[#181C28] border border-[#38445D] hover:border-[#00F0FF] text-[#F8FAFC] hover:text-[#00F0FF] text-xs font-mono rounded-[4px] transition-all"
+            >
+              <RefreshCw className="w-4 h-4 text-[#00F0FF]" />
+              <span>REGENERATE RANDOM KEY</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={`px-5 py-2 rounded-[4px] text-xs font-semibold flex items-center gap-2 transition-all ${
+                isCopied
+                  ? 'bg-[#00F0FF] text-[#040507]'
+                  : 'bg-[#00F0FF] text-[#040507] hover:bg-[#7DF4FF] shadow-[0_0_16px_rgba(0,240,255,0.4)]'
+              }`}
+            >
+              {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{isCopied ? 'COPIED TO CLIPBOARD' : 'COPY SECRET'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Entropy Telemetry */}
+        <EntropyMeter password={generatedSecret} />
+
+        {/* Configuration Sliders & Toggles */}
+        <div className="p-6 bg-[#090A0F] border border-[#222938] rounded-[8px] space-y-4">
+          <div className="type-label-caps text-[#b9cacb] border-b border-[#222938] pb-2">
+            Entropy Parameters & Rules
+          </div>
+
+          {mode === 'password' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#849495]">Bit-Length / Character Count:</span>
+                  <span className="text-[#00F0FF] font-bold">{length} characters</span>
+                </div>
+                <input
+                  type="range"
+                  min="12"
+                  max="64"
+                  value={length}
+                  onChange={e => {
+                    setLength(Number(e.target.value));
+                    handleGenerate();
+                  }}
+                  className="w-full accent-[#00F0FF] cursor-pointer"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono pt-2">
+                <label className="flex items-center gap-2 text-[#e3e1e9] cursor-pointer p-2 bg-[#11141D] border border-[#222938] rounded-[4px]">
+                  <input
+                    type="checkbox"
+                    checked={uppercase}
+                    onChange={e => {
+                      setUppercase(e.target.checked);
+                      handleGenerate();
+                    }}
+                    className="accent-[#00F0FF]"
+                  />
+                  <span>Uppercase (A-Z)</span>
+                </label>
+                <label className="flex items-center gap-2 text-[#e3e1e9] cursor-pointer p-2 bg-[#11141D] border border-[#222938] rounded-[4px]">
+                  <input
+                    type="checkbox"
+                    checked={lowercase}
+                    onChange={e => {
+                      setLowercase(e.target.checked);
+                      handleGenerate();
+                    }}
+                    className="accent-[#00F0FF]"
+                  />
+                  <span>Lowercase (a-z)</span>
+                </label>
+                <label className="flex items-center gap-2 text-[#e3e1e9] cursor-pointer p-2 bg-[#11141D] border border-[#222938] rounded-[4px]">
+                  <input
+                    type="checkbox"
+                    checked={digits}
+                    onChange={e => {
+                      setDigits(e.target.checked);
+                      handleGenerate();
+                    }}
+                    className="accent-[#00F0FF]"
+                  />
+                  <span>Digits (0-9)</span>
+                </label>
+                <label className="flex items-center gap-2 text-[#e3e1e9] cursor-pointer p-2 bg-[#11141D] border border-[#222938] rounded-[4px]">
+                  <input
+                    type="checkbox"
+                    checked={symbols}
+                    onChange={e => {
+                      setSymbols(e.target.checked);
+                      handleGenerate();
+                    }}
+                    className="accent-[#00F0FF]"
+                  />
+                  <span>Symbols (!@#$)</span>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {mode === 'passphrase' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#849495]">Diceware Word Count:</span>
+                  <span className="text-[#00F0FF] font-bold">{wordCount} words</span>
+                </div>
+                <input
+                  type="range"
+                  min="3"
+                  max="10"
+                  value={wordCount}
+                  onChange={e => {
+                    setWordCount(Number(e.target.value));
+                    handleGenerate();
+                  }}
+                  className="w-full accent-[#00F0FF] cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 text-xs font-mono">
+                <span className="text-[#849495]">Separator:</span>
+                {['-', '_', '.', ' '].map(sep => (
                   <button
-                    key={item.key}
+                    key={sep}
                     type="button"
-                    onClick={() => handleToggle(item.key as keyof typeof config)}
-                    className={`p-4 rounded-2xl border text-left flex items-start gap-3.5 transition-all cursor-pointer ${
-                      isChecked
-                        ? 'bg-blue-500/10 border-blue-500/40 text-white shadow-md shadow-blue-500/10'
-                        : 'bg-white/[0.02] border-white/5 text-slate-400 hover:border-white/15'
+                    onClick={() => {
+                      setSeparator(sep);
+                      handleGenerate();
+                    }}
+                    className={`px-3 py-1 rounded-[2px] border ${
+                      separator === sep
+                        ? 'bg-[#00F0FF] text-[#040507] border-[#00F0FF]'
+                        : 'bg-[#11141D] text-[#b9cacb] border-[#222938]'
                     }`}
                   >
-                    <div className="mt-0.5 text-blue-400">
-                      {isChecked ? (
-                        <CheckSquare className="w-5 h-5 text-blue-400" />
-                      ) : (
-                        <Square className="w-5 h-5 text-slate-500" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-white">{item.label}</p>
-                      <p className="text-xs text-slate-400 font-mono mt-0.5">
-                        {item.example}
-                      </p>
-                    </div>
+                    {sep === ' ' ? 'SPACE' : sep}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          )}
 
-      {/* Security Guarantee */}
-      <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3.5 text-xs text-slate-300">
-        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          Entropy is harvested strictly from your local operating system via the browser's native window.crypto API. No generated strings are ever stored, cached, or sent online.
-        </p>
-      </div>
+          {mode === 'seed' && (
+            <div className="flex items-center gap-6 text-xs font-mono">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="seed"
+                  checked={seedWords === 12}
+                  onChange={() => {
+                    setSeedWords(12);
+                    handleGenerate();
+                  }}
+                  className="accent-[#00F0FF]"
+                />
+                <span>12 Words (128-bit Security)</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="seed"
+                  checked={seedWords === 24}
+                  onChange={() => {
+                    setSeedWords(24);
+                    handleGenerate();
+                  }}
+                  className="accent-[#00F0FF]"
+                />
+                <span>24 Words (256-bit Military)</span>
+              </label>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 };

@@ -1,46 +1,45 @@
-import { useState, useCallback, useMemo } from 'react';
-import type { PasswordGeneratorConfig, PasswordStrength } from '../types';
-import { generatePassword } from '../utils';
-import { calculatePasswordStrength } from '../services/mockCryptoService';
+import { useState, useCallback } from 'react';
+import { generatePassword, calculateEntropy } from '../services/webCryptoService';
+import type { PasswordGeneratorOptions } from '../types';
 
-const DEFAULT_CONFIG: PasswordGeneratorConfig = {
-  length: 16,
-  uppercase: true,
-  lowercase: true,
-  digits: true,
-  symbols: true,
-};
-
-/**
- * usePasswordGenerator — password generation with configurable options and live strength.
- */
 export function usePasswordGenerator() {
-  const [config, setConfig] = useState<PasswordGeneratorConfig>(DEFAULT_CONFIG);
-  const [password, setPassword] = useState(() => generatePassword(DEFAULT_CONFIG));
+  const [options, setOptions] = useState<PasswordGeneratorOptions>({
+    mode: 'password',
+    length: 24,
+    uppercase: true,
+    lowercase: true,
+    digits: true,
+    symbols: true,
+    wordCount: 4,
+    separator: '-',
+    capitalize: false,
+    includeNumber: true,
+    seedWords: 12,
+  });
 
-  const generate = useCallback(() => {
-    const newPassword = generatePassword(config);
-    setPassword(newPassword);
-    return newPassword;
-  }, [config]);
-
-  const strength = useMemo((): { score: number; label: PasswordStrength } => {
-    const result = calculatePasswordStrength(password);
-    return result as { score: number; label: PasswordStrength };
-  }, [password]);
-
-  const updateConfig = useCallback(
-    (partial: Partial<PasswordGeneratorConfig>) => {
-      setConfig((prev) => {
-        const next = { ...prev, ...partial };
-        // Regenerate immediately with new config
-        const newPassword = generatePassword(next);
-        setPassword(newPassword);
-        return next;
-      });
-    },
-    []
+  const [password, setPassword] = useState(() =>
+    generatePassword({ length: 24, symbols: true, digits: true })
   );
 
-  return { password, strength, config, generate, updateConfig, setPassword };
+  const generate = useCallback(() => {
+    const newPwd = generatePassword({
+      length: options.length,
+      uppercase: options.uppercase,
+      lowercase: options.lowercase,
+      digits: options.digits,
+      symbols: options.symbols,
+    });
+    setPassword(newPwd);
+    return newPwd;
+  }, [options]);
+
+  const strength = calculateEntropy(password);
+
+  return {
+    password,
+    options,
+    setOptions,
+    generate,
+    strength,
+  };
 }

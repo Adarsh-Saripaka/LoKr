@@ -2,81 +2,65 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { Toaster } from 'react-hot-toast';
 import { VaultProvider } from './context/VaultContext';
-import { SettingsProvider } from './context/SettingsContext';
-
-// Layout
-import { VaultLayout } from './components/VaultLayout';
 
 // Pages
-import { SplashPage } from './pages/SplashPage';
-import { SetupPage } from './pages/SetupPage';
-import { UnlockPage } from './pages/UnlockPage';
+import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { CredentialDetailPage } from './pages/CredentialDetailPage';
-import { AddEditPage } from './pages/AddEditPage';
-import { FavoritesPage } from './pages/FavoritesPage';
-import { CategoriesPage } from './pages/CategoriesPage';
+import { UnlockPage } from './pages/UnlockPage';
+import { SetupPage } from './pages/SetupPage';
+import { AuditPage } from './pages/AuditPage';
 import { GeneratorPage } from './pages/GeneratorPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export const App: React.FC = () => {
   return (
-    <SettingsProvider>
-      <VaultProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Public Entry Routes */}
-            <Route path="/" element={<SplashPage />} />
-            <Route path="/setup" element={<SetupPage />} />
-            <Route path="/unlock" element={<UnlockPage />} />
+    <VaultProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Sovereign Web Platform Routes */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/vault" element={<DashboardPage />} />
+          <Route path="/unlock" element={<UnlockPage />} />
+          <Route path="/setup" element={<SetupPage />} />
+          <Route path="/audit" element={<AuditPage />} />
+          <Route path="/generator" element={<GeneratorPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
 
-            {/* Authenticated Vault Section with Persistent Sidebar Layout */}
-            <Route path="/vault" element={<VaultLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="add" element={<AddEditPage />} />
-              <Route path="favorites" element={<FavoritesPage />} />
-              <Route path="categories" element={<CategoriesPage />} />
-              <Route path="generator" element={<GeneratorPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path=":id" element={<CredentialDetailPage />} />
-              <Route path=":id/edit" element={<AddEditPage />} />
-            </Route>
+          {/* Catch-all redirect to Landing */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
 
-            {/* Catch-all redirect */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-
-          {/* Toast Notification System matching dark theme design tokens */}
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              duration: 2500,
-              style: {
-                background: '#22262f',
-                color: '#f1f5f9',
-                border: '1px solid #2d3140',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)',
+        {/* High-Contrast Technical Brutalist Notification Toaster */}
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            duration: 3000,
+            style: {
+              background: '#11141D',
+              color: '#F8FAFC',
+              border: '1px solid #38445D',
+              borderRadius: '4px',
+              fontFamily: 'JetBrains Mono, monospace',
+              fontSize: '12px',
+              letterSpacing: '0.03em',
+              boxShadow: '0 0 20px -3px rgba(0, 0, 0, 0.8), 0 0 12px -2px rgba(0, 240, 255, 0.25)',
+            },
+            success: {
+              iconTheme: {
+                primary: '#00F0FF',
+                secondary: '#040507',
               },
-              success: {
-                iconTheme: {
-                  primary: '#22c55e',
-                  secondary: '#22262f',
-                },
+            },
+            error: {
+              iconTheme: {
+                primary: '#FF3366',
+                secondary: '#040507',
               },
-              error: {
-                iconTheme: {
-                  primary: '#ef4444',
-                  secondary: '#22262f',
-                },
-              },
-            }}
-          />
-        </BrowserRouter>
-      </VaultProvider>
-    </SettingsProvider>
+            },
+          }}
+        />
+      </BrowserRouter>
+    </VaultProvider>
   );
 };
 

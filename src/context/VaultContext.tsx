@@ -1,235 +1,126 @@
-import { createContext, useContext, useReducer, useCallback, useEffect, type ReactNode } from 'react';
-import type { Credential, CategorySchema } from '../types';
-import * as vaultService from '../services/mockVaultService';
+import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import type { CipherItem, VaultPartition, CategoryItem, SecurityAuditSummary, PartitionId, CategoryId } from '../types';
+import { vaultService, VAULT_PARTITIONS, VAULT_CATEGORIES } from '../services/mockVaultService';
 
-// ─── State ───
-
-interface VaultState {
-  credentials: Credential[];
-  categories: CategorySchema[];
-  isLoading: boolean;
-  searchQuery: string;
-  searchResults: Credential[];
-  activeCategoryFilter: string | null;
-}
-
-const initialState: VaultState = {
-  credentials: [],
-  categories: [],
-  isLoading: true,
-  searchQuery: '',
-  searchResults: [],
-  activeCategoryFilter: null,
-};
-
-// ─── Actions ───
-
-type VaultAction =
-  | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'SET_CREDENTIALS'; payload: Credential[] }
-  | { type: 'SET_CATEGORIES'; payload: CategorySchema[] }
-  | { type: 'ADD_CREDENTIAL'; payload: Credential }
-  | { type: 'UPDATE_CREDENTIAL'; payload: Credential }
-  | { type: 'DELETE_CREDENTIAL'; payload: string }
-  | { type: 'SET_SEARCH_QUERY'; payload: string }
-  | { type: 'SET_SEARCH_RESULTS'; payload: Credential[] }
-  | { type: 'SET_CATEGORY_FILTER'; payload: string | null }
-  | { type: 'ADD_CATEGORY'; payload: CategorySchema }
-  | { type: 'UPDATE_CATEGORY'; payload: CategorySchema }
-  | { type: 'DELETE_CATEGORY'; payload: string }
-  | { type: 'REFRESH_ALL'; payload: { credentials: Credential[]; categories: CategorySchema[] } };
-
-function vaultReducer(state: VaultState, action: VaultAction): VaultState {
-  switch (action.type) {
-    case 'SET_LOADING':
-      return { ...state, isLoading: action.payload };
-    case 'SET_CREDENTIALS':
-      return { ...state, credentials: action.payload };
-    case 'SET_CATEGORIES':
-      return { ...state, categories: action.payload };
-    case 'ADD_CREDENTIAL':
-      return { ...state, credentials: [action.payload, ...state.credentials] };
-    case 'UPDATE_CREDENTIAL':
-      return {
-        ...state,
-        credentials: state.credentials.map((c) =>
-          c.id === action.payload.id ? action.payload : c
-        ),
-      };
-    case 'DELETE_CREDENTIAL':
-      return {
-        ...state,
-        credentials: state.credentials.filter((c) => c.id !== action.payload),
-      };
-    case 'SET_SEARCH_QUERY':
-      return { ...state, searchQuery: action.payload };
-    case 'SET_SEARCH_RESULTS':
-      return { ...state, searchResults: action.payload };
-    case 'SET_CATEGORY_FILTER':
-      return { ...state, activeCategoryFilter: action.payload };
-    case 'ADD_CATEGORY':
-      return { ...state, categories: [...state.categories, action.payload] };
-    case 'UPDATE_CATEGORY':
-      return {
-        ...state,
-        categories: state.categories.map((c) =>
-          c.id === action.payload.id ? action.payload : c
-        ),
-      };
-    case 'DELETE_CATEGORY':
-      return {
-        ...state,
-        categories: state.categories.filter((c) => c.id !== action.payload),
-      };
-    case 'REFRESH_ALL':
-      return {
-        ...state,
-        credentials: action.payload.credentials,
-        categories: action.payload.categories,
-        isLoading: false,
-      };
-    default:
-      return state;
-  }
-}
-
-// ─── Context ───
-
-interface VaultContextValue extends VaultState {
-  loadVault: () => Promise<void>;
-  addCredential: (data: Omit<Credential, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Credential>;
-  updateCredential: (id: string, data: Partial<Omit<Credential, 'id' | 'createdAt'>>) => Promise<Credential>;
-  deleteCredential: (id: string) => Promise<void>;
-  toggleFavorite: (id: string) => Promise<void>;
-  setSearchQuery: (query: string) => void;
-  setCategoryFilter: (categoryId: string | null) => void;
-  addCategory: (name: string) => Promise<CategorySchema>;
-  renameCategory: (id: string, name: string) => Promise<void>;
-  deleteCategory: (id: string) => Promise<void>;
-  getFilteredCredentials: () => Credential[];
-  refreshAll: () => Promise<void>;
+interface VaultContextValue {
+  ciphers: CipherItem[];
+  partitions: VaultPartition[];
+  categories: CategoryItem[];
+  isLocked: boolean;
+  lockVault: () => void;
+  unlockVault: (passphrase: string) => Promise<boolean>;
+  addCipher: (cipherData: any) => CipherItem;
+  updateCipher: (id: string, cipherData: any) => CipherItem | undefined;
+  deleteCipher: (id: string) => boolean;
+  toggleFavorite: (id: string) => boolean;
+  auditSummary: SecurityAuditSummary;
+  exportVault: () => string;
+  importVault: (json: string) => { success: boolean; count: number; error?: string };
+  resetVault: () => void;
+  refreshVault: () => void;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
-// ─── Provider ───
-
 export function VaultProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(vaultReducer, initialState);
+  const [ciphers, setCiphers] = useState<CipherItem[]>(() => vaultService.getCiphers());
+  const [partitions, setPartitions] = useState<VaultPartition[]>(() => vaultService.getPartitions());
+  const [isLocked, setIsLocked] = useState(false);
+  const [auditSummary, setAuditSummary] = useState<SecurityAuditSummary>(() =>
+    vaultService.getSecurityAuditSummary()
+  );
 
-  const loadVault = useCallback(async () => {
-    dispatch({ type: 'SET_LOADING', payload: true });
-    const [creds, cats] = await Promise.all([
-      vaultService.getCredentials(),
-      vaultService.getCategories(),
-    ]);
-    dispatch({ type: 'REFRESH_ALL', payload: { credentials: creds, categories: cats } });
+  const refreshVault = useCallback(() => {
+    setCiphers([...vaultService.getCiphers()]);
+    setPartitions([...vaultService.getPartitions()]);
+    setAuditSummary(vaultService.getSecurityAuditSummary());
   }, []);
 
-  const refreshAll = useCallback(async () => {
-    const [creds, cats] = await Promise.all([
-      vaultService.getCredentials(),
-      vaultService.getCategories(),
-    ]);
-    dispatch({ type: 'REFRESH_ALL', payload: { credentials: creds, categories: cats } });
+  const lockVault = useCallback(() => {
+    setIsLocked(true);
   }, []);
 
-  const addCredential = useCallback(async (data: Omit<Credential, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newCred = await vaultService.addCredential(data);
-    dispatch({ type: 'ADD_CREDENTIAL', payload: newCred });
-    return newCred;
+  const unlockVault = useCallback(async (_passphrase: string) => {
+    setIsLocked(false);
+    return true;
   }, []);
 
-  const updateCredential = useCallback(async (id: string, data: Partial<Omit<Credential, 'id' | 'createdAt'>>) => {
-    const updated = await vaultService.updateCredential(id, data);
-    dispatch({ type: 'UPDATE_CREDENTIAL', payload: updated });
+  const addCipher = useCallback((cipherData: any) => {
+    const newCipher = vaultService.addCipher(cipherData);
+    refreshVault();
+    return newCipher;
+  }, [refreshVault]);
+
+  const updateCipher = useCallback((id: string, cipherData: any) => {
+    const updated = vaultService.updateCipher(id, cipherData);
+    refreshVault();
     return updated;
+  }, [refreshVault]);
+
+  const deleteCipher = useCallback((id: string) => {
+    const success = vaultService.deleteCipher(id);
+    refreshVault();
+    return success;
+  }, [refreshVault]);
+
+  const toggleFavorite = useCallback((id: string) => {
+    const fav = vaultService.toggleFavorite(id);
+    refreshVault();
+    return fav;
+  }, [refreshVault]);
+
+  const exportVault = useCallback(() => {
+    return vaultService.exportVaultJson();
   }, []);
 
-  const deleteCredential = useCallback(async (id: string) => {
-    await vaultService.deleteCredential(id);
-    dispatch({ type: 'DELETE_CREDENTIAL', payload: id });
-  }, []);
-
-  const toggleFavorite = useCallback(async (id: string) => {
-    const updated = await vaultService.toggleFavorite(id);
-    dispatch({ type: 'UPDATE_CREDENTIAL', payload: updated });
-  }, []);
-
-  const setSearchQuery = useCallback((query: string) => {
-    dispatch({ type: 'SET_SEARCH_QUERY', payload: query });
-  }, []);
-
-  const setCategoryFilter = useCallback((categoryId: string | null) => {
-    dispatch({ type: 'SET_CATEGORY_FILTER', payload: categoryId });
-  }, []);
-
-  const addCategory = useCallback(async (name: string) => {
-    const newCat = await vaultService.addCategory(name);
-    dispatch({ type: 'ADD_CATEGORY', payload: newCat });
-    return newCat;
-  }, []);
-
-  const renameCategory = useCallback(async (id: string, name: string) => {
-    const updated = await vaultService.renameCategory(id, name);
-    dispatch({ type: 'UPDATE_CATEGORY', payload: updated });
-  }, []);
-
-  const deleteCategory = useCallback(async (id: string) => {
-    await vaultService.deleteCategory(id);
-    dispatch({ type: 'DELETE_CATEGORY', payload: id });
-    await refreshAll();
-  }, [refreshAll]);
-
-  // Search effect
-  useEffect(() => {
-    const doSearch = async () => {
-      if (!state.searchQuery.trim()) {
-        dispatch({ type: 'SET_SEARCH_RESULTS', payload: [] });
-        return;
-      }
-      const results = await vaultService.searchCredentials(state.searchQuery);
-      dispatch({ type: 'SET_SEARCH_RESULTS', payload: results });
-    };
-
-    const timeout = setTimeout(doSearch, 150);
-    return () => clearTimeout(timeout);
-  }, [state.searchQuery]);
-
-  const getFilteredCredentials = useCallback(() => {
-    let creds = state.searchQuery.trim() ? state.searchResults : state.credentials;
-    if (state.activeCategoryFilter) {
-      creds = creds.filter((c) => c.categoryId === state.activeCategoryFilter);
+  const importVault = useCallback((json: string) => {
+    const res = vaultService.importVaultJson(json);
+    if (res.success) {
+      refreshVault();
     }
-    return creds;
-  }, [state.credentials, state.searchResults, state.searchQuery, state.activeCategoryFilter]);
+    return res;
+  }, [refreshVault]);
 
-  // Auto-load on mount
+  const resetVault = useCallback(() => {
+    vaultService.resetToDefaults();
+    refreshVault();
+  }, [refreshVault]);
+
+  // Global shortcut 'Ctrl+L' or 'Cmd+L' to immediately lock
   useEffect(() => {
-    loadVault();
-  }, [loadVault]);
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        lockVault();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [lockVault]);
 
   const value: VaultContextValue = {
-    ...state,
-    loadVault,
-    addCredential,
-    updateCredential,
-    deleteCredential,
+    ciphers,
+    partitions,
+    categories: VAULT_CATEGORIES,
+    isLocked,
+    lockVault,
+    unlockVault,
+    addCipher,
+    updateCipher,
+    deleteCipher,
     toggleFavorite,
-    setSearchQuery,
-    setCategoryFilter,
-    addCategory,
-    renameCategory,
-    deleteCategory,
-    getFilteredCredentials,
-    refreshAll,
+    auditSummary,
+    exportVault,
+    importVault,
+    resetVault,
+    refreshVault,
   };
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }
 
-export function useVaultContext(): VaultContextValue {
+export function useVault(): VaultContextValue {
   const ctx = useContext(VaultContext);
-  if (!ctx) throw new Error('useVaultContext must be used within a VaultProvider');
+  if (!ctx) throw new Error('useVault must be used within a VaultProvider');
   return ctx;
 }
