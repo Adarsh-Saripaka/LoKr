@@ -1,0 +1,89 @@
+/* ═════════════════════════════════════════════════════════════════════
+   loKr Luminous Obsidian Design Tokens
+   Crafted for visual excellence, high readability, and generous breathing room.
+   ═════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ─── Obsidian Dark Palette ─── */
+  --bg-app: #080a0f;
+  --bg-primary: #0b0e17;
+  --bg-secondary: #101524;
+  --bg-surface: #151b2e;
+  --bg-surface-hover: #1c243c;
+  --bg-card: #13182a;
+  --bg-card-hover: #1a223a;
+  --bg-elevated: #1e263f;
+  --bg-glass: rgba(19, 24, 42, 0.75);
+  --bg-glass-heavy: rgba(11, 14, 23, 0.88);
+
+  /* ─── Luminous Borders ─── */
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-hover: rgba(99, 102, 241, 0.4);
+  --border-focus: #3b82f6;
+  --border-accent: rgba(59, 130, 246, 0.35);
+
+  /* ─── Accents & Gradients ─── */
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-light: #60a5fa;
+  --accent-glow: rgba(59, 130, 246, 0.35);
+  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  --accent-gradient-hover: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  --surface-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 100%);
+
+  /* ─── Text Colors (High Contrast) ─── */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-dim: #475569;
+  --text-accent: #38bdf8;
+
+  /* ─── Semantic Colors ─── */
+  --success: #10b981;
+  --success-glow: rgba(16, 185, 129, 0.25);
+  --error: #ef4444;
+  --error-glow: rgba(239, 68, 68, 0.25);
+  --warning: #f59e0b;
+  --warning-glow: rgba(245, 158, 11, 0.25);
+
+  /* ─── Radiuses ─── */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ─── Shadows & Glows ─── */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 20px -4px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 32px -8px rgba(0, 0, 0, 0.6);
+  --shadow-glow-blue: 0 0 25px -5px rgba(59, 130, 246, 0.4);
+  --shadow-glow-accent: 0 0 30px -5px rgba(99, 102, 241, 0.35);
+
+  /* ─── Dimensions ─── */
+  --sidebar-width: 280px;
+}
+
+/* Light Mode Overrides if toggled */
+.light {
+  --bg-app: #f1f5f9;
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-elevated: #e2e8f0;
+  --bg-glass: rgba(255, 255, 255, 0.85);
+  --bg-glass-heavy: rgba(248, 250, 252, 0.95);
+
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-default: rgba(0, 0, 0, 0.12);
+  --border-hover: rgba(59, 130, 246, 0.4);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+}
