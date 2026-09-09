@@ -1,0 +1,51 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    master_password_hash TEXT NOT NULL,
+    kdf_salt BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE credentials (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    site_name TEXT NOT NULL,
+    site_url TEXT,
+    username TEXT,
+    email TEXT,
+    category TEXT,
+    is_favorite BOOLEAN NOT NULL DEFAULT false,
+    strength_score SMALLINT,
+    encrypted_payload BYTEA NOT NULL,
+    encryption_iv BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE api_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    service_name TEXT NOT NULL,
+    key_label TEXT,
+    environment TEXT,
+    category TEXT,
+    is_favorite BOOLEAN NOT NULL DEFAULT false,
+    strength_score SMALLINT,
+    encrypted_payload BYTEA NOT NULL,
+    encryption_iv BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE secure_notes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    category TEXT,
+    is_favorite BOOLEAN NOT NULL DEFAULT false,
+    encrypted_payload BYTEA NOT NULL,
+    encryption_iv BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
