@@ -72,22 +72,22 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
         onSave(payload);
         onClose();
     };
-    return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl bg-[#090A0F] border border-[#38445D] rounded-[8px] shadow-[0_0_32px_rgba(0,0,0,0.8)] overflow-hidden my-8">
+    return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08090B]/95 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="w-full max-w-2xl bg-[#14171D] border border-[#212530] rounded-[8px] shadow-lg overflow-hidden my-8">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 bg-[#11141D] border-b border-[#222938]">
+        <div className="flex items-center justify-between p-4 bg-[#08090B] border-b border-[#212530]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-[4px] bg-[#181C28] border border-[#00F0FF] flex items-center justify-center text-[#00F0FF]">
+            <div className="w-8 h-8 rounded-[4px] bg-[#14171D] border border-[#2563EB] flex items-center justify-center text-[#2563EB]">
               <Lock className="w-4 h-4"/>
             </div>
             <div>
-              <h3 className="type-headline-sm text-[#F8FAFC]">
+              <h3 className="text-sm font-semibold text-white">
                 {isEditing ? `Edit Sovereign Cipher: ${initialCipher.name}` : 'Create Sovereign Cryptographic Cipher'}
               </h3>
-              <p className="text-[10px] font-mono text-[#849495]">ENCRYPTED WITH CLIENT-SIDE AES-256-GCM</p>
+              <p className="text-[10px] font-mono text-[#8E95A5]">ENCRYPTED WITH CLIENT-SIDE AES-256-GCM</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 text-[#849495] hover:text-[#FF3366] hover:bg-[#181C28] rounded-[4px] transition-colors">
+          <button type="button" onClick={onClose} className="p-1.5 text-[#8E95A5] hover:text-[#EF4444] hover:bg-[#14171D] rounded-[4px] transition-colors cursor-pointer">
             <X className="w-5 h-5"/>
           </button>
         </div>
@@ -97,8 +97,8 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
           {/* Partition & Category Selection */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Enclave Partition</label>
-              <select value={partitionId} onChange={e => setPartitionId(e.target.value)} className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px] focus:border-[#00F0FF]">
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Enclave Partition</label>
+              <select value={partitionId} onChange={e => setPartitionId(e.target.value)} className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none">
                 {VAULT_PARTITIONS.map(p => (<option key={p.id} value={p.id}>
                     {p.name}
                   </option>))}
@@ -106,8 +106,8 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
             </div>
 
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Cipher Category</label>
-              <select value={categoryId} onChange={e => setCategoryId(e.target.value)} className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px] focus:border-[#00F0FF]">
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Cipher Category</label>
+              <select value={categoryId} onChange={e => setCategoryId(e.target.value)} className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none">
                 {VAULT_CATEGORIES.filter(c => c.id !== 'all').map(c => (<option key={c.id} value={c.id}>
                     {c.name}
                   </option>))}
@@ -118,102 +118,102 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
           {/* Title & Domain */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Cipher Title *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Proton Sovereign Mail, AWS Root" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs text-[#F8FAFC] rounded-[4px] font-medium"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Cipher Title *</label>
+              <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Proton Sovereign Mail, AWS Root" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs text-white rounded-[4px] font-medium focus:border-[#2563EB] outline-none"/>
             </div>
 
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Domain / Hostname</label>
-              <input type="text" value={domain} onChange={e => setDomain(e.target.value)} placeholder="e.g. proton.me, aws.amazon.com" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px]"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Domain / Hostname</label>
+              <input type="text" value={domain} onChange={e => setDomain(e.target.value)} placeholder="e.g. proton.me, aws.amazon.com" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
           </div>
 
           {/* Username & Email */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Username / Identifier</label>
-              <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. lokr.custodian" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px]"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Username / Identifier</label>
+              <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. lokr.custodian" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
 
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Email Address</label>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="e.g. custodian@lokr.internal" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px]"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Email Address</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="e.g. custodian@lokr.internal" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
           </div>
 
           {/* Master Password / Secret Payload */}
-          <div className="space-y-2 bg-[#11141D] border border-[#222938] rounded-[6px] p-3">
+          <div className="space-y-2 bg-[#08090B] border border-[#212530] rounded-[6px] p-3">
             <div className="flex items-center justify-between">
-              <label className="type-label-caps text-[#00F0FF]">Master Secret Payload *</label>
-              <button type="button" onClick={handleQuickGenerate} className="flex items-center gap-1 text-[11px] font-mono text-[#00F0FF] hover:underline">
+              <label className="text-[10px] uppercase font-mono text-[#2563EB]">Master Secret Payload *</label>
+              <button type="button" onClick={handleQuickGenerate} className="flex items-center gap-1 text-[11px] font-mono text-[#2563EB] hover:underline cursor-pointer">
                 <RefreshCw className="w-3 h-3"/>
                 <span>GENERATE HIGH-ENTROPY</span>
               </button>
             </div>
 
-            <input type="text" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter or generate secret payload..." className="w-full px-3 py-2 bg-[#090A0F] border border-[#222938] text-xs font-mono tracking-wider text-[#F8FAFC] rounded-[4px]"/>
+            <input type="text" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter or generate secret payload..." className="w-full px-3 py-2 bg-[#14171D] border border-[#212530] text-xs font-mono tracking-wider text-white rounded-[4px] focus:border-[#2563EB] outline-none"/>
 
             {password && <EntropyMeter password={password} compact/>}
           </div>
 
           {/* TOTP Authenticator Secret */}
           <div className="space-y-1.5">
-            <label className="type-label-caps text-[#849495]">Two-Factor TOTP Secret (Base32 Key)</label>
-            <input type="text" value={totpSecret} onChange={e => setTotpSecret(e.target.value.replace(/\s+/g, '').toUpperCase())} placeholder="e.g. JBSWY3DPEHPK3PXP" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#00F0FF] rounded-[4px]"/>
+            <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Two-Factor TOTP Secret (Base32 Key)</label>
+            <input type="text" value={totpSecret} onChange={e => setTotpSecret(e.target.value.replace(/\s+/g, '').toUpperCase())} placeholder="e.g. JBSWY3DPEHPK3PXP" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
           </div>
 
           {/* Dynamic Custom Fields */}
-          <div className="space-y-3 pt-2 border-t border-[#222938]">
+          <div className="space-y-3 pt-2 border-t border-[#212530]">
             <div className="flex items-center justify-between">
-              <span className="type-label-caps text-[#b9cacb] flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#548DFF]"/>
+              <span className="text-[10px] uppercase font-mono text-[#8E95A5] flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#3B82F6]"/>
                 <span>Dynamic Custom Fields</span>
               </span>
-              <button type="button" onClick={handleAddCustomField} className="flex items-center gap-1 text-xs font-mono text-[#00F0FF] hover:underline">
+              <button type="button" onClick={handleAddCustomField} className="flex items-center gap-1 text-xs font-mono text-[#2563EB] hover:underline cursor-pointer">
                 <Plus className="w-3.5 h-3.5"/>
                 <span>Add Custom Field</span>
               </button>
             </div>
 
-            {customFields.map(field => (<div key={field.id} className="p-2.5 bg-[#11141D] border border-[#222938] rounded-[4px] space-y-2">
+            {customFields.map(field => (<div key={field.id} className="p-2.5 bg-[#08090B] border border-[#212530] rounded-[4px] space-y-2">
                 <div className="flex items-center gap-2">
-                  <input type="text" value={field.label} onChange={e => handleUpdateCustomField(field.id, { label: e.target.value })} placeholder="Field Label (e.g. API Key ID, PIN)" className="flex-1 px-2 py-1 bg-[#090A0F] border border-[#222938] text-xs text-[#F8FAFC] rounded-[2px]"/>
+                  <input type="text" value={field.label} onChange={e => handleUpdateCustomField(field.id, { label: e.target.value })} placeholder="Field Label (e.g. API Key ID, PIN)" className="flex-1 px-2 py-1 bg-[#14171D] border border-[#212530] text-xs text-white rounded-[2px] focus:border-[#2563EB] outline-none"/>
                   <select value={field.type} onChange={e => handleUpdateCustomField(field.id, {
                 type: e.target.value,
                 isSecret: e.target.value === 'password' || e.target.value === 'multiline',
-            })} className="px-2 py-1 bg-[#090A0F] border border-[#222938] text-[11px] font-mono text-[#b9cacb] rounded-[2px]">
+            })} className="px-2 py-1 bg-[#14171D] border border-[#212530] text-[11px] font-mono text-[#8E95A5] rounded-[2px] focus:border-[#2563EB] outline-none">
                     <option value="text">Public Text</option>
                     <option value="password">Secret / Masked</option>
                     <option value="multiline">Multiline PEM / Key</option>
                   </select>
-                  <button type="button" onClick={() => handleRemoveCustomField(field.id)} className="p-1 text-[#849495] hover:text-[#FF3366] transition-colors">
+                  <button type="button" onClick={() => handleRemoveCustomField(field.id)} className="p-1 text-[#8E95A5] hover:text-[#EF4444] transition-colors cursor-pointer">
                     <Trash2 className="w-4 h-4"/>
                   </button>
                 </div>
 
-                {field.type === 'multiline' ? (<textarea value={field.value} onChange={e => handleUpdateCustomField(field.id, { value: e.target.value })} placeholder="Paste private key block or multi-line payload..." rows={3} className="w-full px-2 py-1.5 bg-[#090A0F] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[2px]"/>) : (<input type={field.isSecret ? 'password' : 'text'} value={field.value} onChange={e => handleUpdateCustomField(field.id, { value: e.target.value })} placeholder="Field value..." className="w-full px-2 py-1 bg-[#090A0F] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[2px]"/>)}
+                {field.type === 'multiline' ? (<textarea value={field.value} onChange={e => handleUpdateCustomField(field.id, { value: e.target.value })} placeholder="Paste private key block or multi-line payload..." rows={3} className="w-full px-2 py-1.5 bg-[#14171D] border border-[#212530] text-xs font-mono text-white rounded-[2px] focus:border-[#2563EB] outline-none"/>) : (<input type={field.isSecret ? 'password' : 'text'} value={field.value} onChange={e => handleUpdateCustomField(field.id, { value: e.target.value })} placeholder="Field value..." className="w-full px-2 py-1 bg-[#14171D] border border-[#212530] text-xs font-mono text-white rounded-[2px] focus:border-[#2563EB] outline-none"/>)}
               </div>))}
           </div>
 
           {/* Notes & Tags */}
-          <div className="space-y-3 pt-2 border-t border-[#222938]">
+          <div className="space-y-3 pt-2 border-t border-[#212530]">
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Encrypted Tactical Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Additional operational instructions or recovery notes..." className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#F8FAFC] rounded-[4px]"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Encrypted Tactical Notes</label>
+              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Additional operational instructions or recovery notes..." className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
 
             <div className="space-y-1.5">
-              <label className="type-label-caps text-[#849495]">Enclave Tags (Comma separated)</label>
-              <input type="text" value={tagsInput} onChange={e => setTagsInput(e.target.value)} placeholder="e.g. prod, aws, core, email" className="w-full px-3 py-2 bg-[#11141D] border border-[#222938] text-xs font-mono text-[#00F0FF] rounded-[4px]"/>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Enclave Tags (Comma separated)</label>
+              <input type="text" value={tagsInput} onChange={e => setTagsInput(e.target.value)} placeholder="e.g. prod, aws, core, email" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#222938]">
-            <button type="button" onClick={onClose} className="px-4 py-2 bg-[#181C28] border border-[#38445D] hover:border-[#00F0FF] text-[#F8FAFC] text-xs font-semibold rounded-[4px] transition-colors">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#212530]">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-[#14171D] border border-[#212530] hover:border-[#2563EB] text-white text-xs font-semibold rounded-[4px] transition-colors cursor-pointer">
               CANCEL
             </button>
-            <button type="submit" className="px-5 py-2 bg-[#00F0FF] text-[#040507] text-xs font-semibold rounded-[4px] hover:bg-[#7DF4FF] transition-all shadow-[0_0_16px_rgba(0,240,255,0.4)]">
+            <button type="submit" className="px-5 py-2 bg-[#2563EB] text-white text-xs font-semibold rounded-[4px] hover:bg-[#1D4ED8] transition-all shadow-sm cursor-pointer">
               {isEditing ? 'COMMIT CIPHER UPDATES' : 'ENCRYPT & SEAL CIPHER'}
             </button>
           </div>

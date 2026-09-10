@@ -31,25 +31,25 @@ export const App = () => {
         <Toaster position="bottom-right" toastOptions={{
             duration: 3000,
             style: {
-                background: '#11141D',
-                color: '#F8FAFC',
-                border: '1px solid #38445D',
-                borderRadius: '4px',
+                background: '#14171D',
+                color: '#F1F3F7',
+                border: '1px solid #212530',
+                borderRadius: '6px',
                 fontFamily: 'JetBrains Mono, monospace',
                 fontSize: '12px',
                 letterSpacing: '0.03em',
-                boxShadow: '0 0 20px -3px rgba(0, 0, 0, 0.8), 0 0 12px -2px rgba(0, 240, 255, 0.25)',
+                boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.6)',
             },
             success: {
                 iconTheme: {
-                    primary: '#00F0FF',
-                    secondary: '#040507',
+                    primary: '#22C55E',
+                    secondary: '#14171D',
                 },
             },
             error: {
                 iconTheme: {
-                    primary: '#FF3366',
-                    secondary: '#040507',
+                    primary: '#EF4444',
+                    secondary: '#14171D',
                 },
             },
         }}/>

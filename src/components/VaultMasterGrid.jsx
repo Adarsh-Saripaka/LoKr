@@ -52,9 +52,9 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
             onUpdateCipher(editingCipher.id, data);
             toast.success('Cipher updated & re-encrypted', {
                 style: {
-                    background: '#11141D',
-                    color: '#00F0FF',
-                    border: '1px solid #00F0FF',
+                    background: '#14171D',
+                    color: '#22C55E',
+                    border: '1px solid #22C55E',
                     fontFamily: 'JetBrains Mono',
                     fontSize: '12px',
                 },
@@ -64,9 +64,9 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
             onAddCipher(data);
             toast.success('New cipher sealed into enclave', {
                 style: {
-                    background: '#11141D',
-                    color: '#00F0FF',
-                    border: '1px solid #00F0FF',
+                    background: '#14171D',
+                    color: '#22C55E',
+                    border: '1px solid #22C55E',
                     fontFamily: 'JetBrains Mono',
                     fontSize: '12px',
                 },
@@ -76,30 +76,30 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
     const handleRegenerateSecret = (cipher) => {
         setIsGeneratorModalOpen(true);
     };
-    return (<div className="w-full h-screen bg-[#040507] text-[#e3e1e9] flex flex-col overflow-hidden font-sans select-none">
+    return (<div className="w-full h-screen bg-[#08090B] text-[#F1F3F7] flex flex-col overflow-hidden font-sans select-none">
 
       {/* ─── Mobile Header Bar (< 1024px) ─── */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 bg-[#090A0F] border-b border-[#222938] shrink-0 z-20">
+      <header className="lg:hidden flex items-center justify-between px-4 py-3 bg-[#14171D] border-b border-[#212530] shrink-0 z-20">
         <div className="flex items-center gap-3">
-          {mobileView === 'workspace' && selectedCipher ? (<button type="button" onClick={() => setMobileView('feed')} className="p-1.5 text-[#00F0FF] bg-[#11141D] border border-[#222938] rounded-[4px]">
+          {mobileView === 'workspace' && selectedCipher ? (<button type="button" onClick={() => setMobileView('feed')} className="p-1.5 text-[#2563EB] bg-[#08090B] border border-[#212530] rounded-[4px]">
               <ArrowLeft className="w-4 h-4"/>
-            </button>) : (<button type="button" onClick={() => setMobileDrawerOpen(true)} className="p-1.5 text-[#e3e1e9] bg-[#11141D] border border-[#222938] rounded-[4px]">
+            </button>) : (<button type="button" onClick={() => setMobileDrawerOpen(true)} className="p-1.5 text-[#F1F3F7] bg-[#08090B] border border-[#212530] rounded-[4px]">
               <Menu className="w-4 h-4"/>
             </button>)}
 
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-[4px] bg-[#11141D] border border-[#00F0FF] flex items-center justify-center text-[11px] font-mono font-bold text-[#00F0FF] shadow-[0_0_8px_rgba(0,240,255,0.25)]">
+            <div className="w-7 h-7 rounded-[4px] bg-[#08090B] border border-[#212530] flex items-center justify-center text-[11px] font-mono font-bold text-[#F1F3F7]">
               lK
             </div>
-            <span className="font-semibold text-sm text-[#F8FAFC]">loKr Vault</span>
+            <span className="font-semibold text-sm text-white">Lokr</span>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={handleNewCipher} className="p-1.5 bg-[#00F0FF] text-[#040507] rounded-[4px] shadow-[0_0_10px_rgba(0,240,255,0.3)]" title="New Cipher">
+          <button type="button" onClick={handleNewCipher} className="p-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[4px] shadow-sm transition-colors cursor-pointer" title="New Cipher">
             <Plus className="w-4 h-4 stroke-[2.5]"/>
           </button>
-          <button type="button" onClick={onLockVault} className="p-1.5 bg-[#181C28] text-[#FF3366] border border-[#222938] rounded-[4px]" title="Lock Vault">
+          <button type="button" onClick={onLockVault} className="p-1.5 bg-[#14171D] text-[#EF4444] border border-[#212530] rounded-[4px] hover:border-[#EF4444] transition-colors cursor-pointer" title="Lock Vault">
             <Lock className="w-4 h-4"/>
           </button>
         </div>
@@ -149,23 +149,23 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
       </div>
 
       {/* ─── Mobile Bottom Navigation Quick-Bar (< 768px) ─── */}
-      <nav className="md:hidden flex items-center justify-around py-2 px-4 bg-[#090A0F] border-t border-[#222938] shrink-0 text-[10px] font-mono">
-        <button type="button" onClick={() => setMobileView('feed')} className={`flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] transition-colors ${mobileView === 'feed' ? 'text-[#00F0FF] bg-[#11141D]' : 'text-[#849495]'}`}>
+      <nav className="md:hidden flex items-center justify-around py-2 px-4 bg-[#14171D] border-t border-[#212530] shrink-0 text-[10px] font-mono">
+        <button type="button" onClick={() => setMobileView('feed')} className={`flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] transition-colors ${mobileView === 'feed' ? 'text-[#2563EB] bg-[#08090B]' : 'text-[#8E95A5]'}`}>
           <Key className="w-4 h-4"/>
           <span>VAULT</span>
         </button>
 
-        <button type="button" onClick={() => setIsGeneratorModalOpen(true)} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#849495] hover:text-[#00F0FF] transition-colors">
+        <button type="button" onClick={() => setIsGeneratorModalOpen(true)} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#8E95A5] hover:text-[#2563EB] transition-colors">
           <RefreshCw className="w-4 h-4"/>
           <span>GENERATOR</span>
         </button>
 
-        <button type="button" onClick={onOpenAuditPage} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#849495] hover:text-[#10B981] transition-colors">
+        <button type="button" onClick={onOpenAuditPage} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#8E95A5] hover:text-[#22C55E] transition-colors">
           <Activity className="w-4 h-4"/>
           <span>AUDIT</span>
         </button>
 
-        <button type="button" onClick={onOpenSettingsPage} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#849495] hover:text-[#00F0FF] transition-colors">
+        <button type="button" onClick={onOpenSettingsPage} className="flex flex-col items-center gap-1 py-1.5 px-4 rounded-[4px] text-[#8E95A5] hover:text-[#2563EB] transition-colors">
           <Sliders className="w-4 h-4"/>
           <span>SETTINGS</span>
         </button>

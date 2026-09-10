@@ -14,8 +14,19 @@ import {
 import { generatePassword, calculateEntropy } from '../services/webCryptoService';
 import toast from 'react-hot-toast';
 
+import { useVault } from '../context/VaultContext';
+
 export const LandingPage = () => {
   const navigate = useNavigate();
+  const { isSetup, isUnlocked } = useVault();
+
+  const handleVaultNavigate = () => {
+    if (isSetup) {
+      navigate('/vault');
+    } else {
+      navigate('/setup');
+    }
+  };
 
   // In-situ interactive demo state
   const [demoSecret, setDemoSecret] = useState('Sovereign-Vault-2025!');
@@ -69,17 +80,10 @@ export const LandingPage = () => {
           <div className="flex items-center gap-3">
             <button 
               type="button" 
-              onClick={() => navigate('/unlock')} 
-              className="px-4 py-2 text-xs font-medium text-[#8E95A5] hover:text-white transition-colors"
+              onClick={() => navigate('/setup')} 
+              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium rounded-[4px] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
-              Unlock
-            </button>
-            <button 
-              type="button" 
-              onClick={() => navigate('/vault')} 
-              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium rounded-[4px] transition-all flex items-center gap-1.5 shadow-sm"
-            >
-              <span>Launch Vault</span>
+              <span>Create New Vault</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -106,10 +110,10 @@ export const LandingPage = () => {
         <div className="flex items-center justify-center pt-2">
           <button 
             type="button" 
-            onClick={() => navigate('/vault')} 
-            className="w-full sm:w-auto px-8 py-3 bg-white text-[#08090B] font-medium text-sm rounded-[6px] hover:bg-[#E2E5EB] transition-all flex items-center justify-center gap-2"
+            onClick={() => navigate('/setup')} 
+            className="w-full sm:w-auto px-8 py-3 bg-white text-[#08090B] font-medium text-sm rounded-[6px] hover:bg-[#E2E5EB] transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Open Vault</span>
+            <span>Create New Vault</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -238,7 +242,54 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* ─── Vault Quick UI Preview (Cleaned: No Redundant 'Open Live Vault' Button) ─── */}
+      {/* ─── Available Vaults Section ─── */}
+      <section id="vaults" className="py-16 max-w-4xl mx-auto px-6 space-y-6 border-t border-[#212530]">
+        <div>
+          <h2 className="text-xl font-semibold text-white tracking-tight">Available Vaults</h2>
+          <p className="text-xs text-[#8E95A5]">Your local sovereign enclaves</p>
+        </div>
+
+        <div className="bg-[#14171D] border border-[#212530] rounded-[8px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-[6px] bg-[#08090B] border border-[#212530] flex items-center justify-center text-white shadow-sm">
+              <Database className="w-6 h-6 text-[#2563EB]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-medium text-white">Local Enclave</h3>
+              <div className="flex items-center gap-2 mt-1">
+                {isSetup ? (
+                  isUnlocked ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#22C55E]/10 border border-[#22C55E]/20 text-[#22C55E] text-[10px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                      Unlocked
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#EF4444]/10 border border-[#EF4444]/20 text-[#EF4444] text-[10px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444]" />
+                      Locked
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#8E95A5]/10 border border-[#8E95A5]/20 text-[#8E95A5] text-[10px] font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#8E95A5]" />
+                    Uninitialized
+                  </span>
+                )}
+                <span className="text-[10px] font-mono text-[#8E95A5]">IndexedDB</span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleVaultNavigate}
+            className="px-5 py-2 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] hover:text-[#2563EB] text-xs font-medium text-white rounded-[4px] transition-colors cursor-pointer"
+          >
+            {!isSetup ? 'Initialize' : (isUnlocked ? 'Open' : 'Unlock')}
+          </button>
+        </div>
+      </section>
+
+      {/* ─── Vault Quick UI Preview ─── */}
       <section id="overview" className="py-16 bg-[#0D0F12] border-t border-[#212530]">
         <div className="max-w-4xl mx-auto px-6 space-y-8">
           <div>
@@ -249,14 +300,21 @@ export const LandingPage = () => {
           {/* Mini preview card matching the reference image layout */}
           <div className="bg-[#14171D] border border-[#212530] rounded-[8px] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#212530] pb-3 text-xs">
-              <span className="text-[#22C55E] flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                Vault unlocked
-              </span>
+              {isUnlocked ? (
+                <span className="text-[#22C55E] flex items-center gap-1.5 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                  Vault unlocked
+                </span>
+              ) : (
+                <span className="text-[#EF4444] flex items-center gap-1.5 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444]" />
+                  Vault locked
+                </span>
+              )}
               <span className="text-[#8E95A5] font-mono">24 credentials stored</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 ${!isUnlocked ? 'opacity-30 blur-[2px] select-none pointer-events-none' : ''}`}>
               {[
                 { name: 'Gmail', user: 'm.rodriguez@gmail.com' },
                 { name: 'Netflix', user: 'maya.r@outlook.com' },

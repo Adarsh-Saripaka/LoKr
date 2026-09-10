@@ -10,10 +10,9 @@ export const SecretReservoir = ({ value, label, isMaskedDefault = true, allowReg
         setIsCopied(true);
         toast.success('Secret committed to clipboard', {
             style: {
-                background: '#11141D',
-                color: '#00F0FF',
-                border: '1px solid #00F0FF',
-                boxShadow: '0 0 16px -2px rgba(0, 240, 255, 0.3)',
+                background: '#14171D',
+                color: '#22C55E',
+                border: '1px solid #22C55E',
                 fontFamily: 'JetBrains Mono',
                 fontSize: '12px',
                 letterSpacing: '0.04em',
@@ -30,45 +29,45 @@ export const SecretReservoir = ({ value, label, isMaskedDefault = true, allowReg
             chunks.push(str.slice(i, i + 4));
         }
         return chunks.map((chunk, idx) => (<React.Fragment key={idx}>
-        <span className="text-[#F8FAFC] font-medium tracking-[0.04em]">{chunk}</span>
-        {idx < chunks.length - 1 && <span className="secret-group-pipe">|</span>}
+        <span className="text-white font-medium tracking-[0.04em]">{chunk}</span>
+        {idx < chunks.length - 1 && <span className="text-[#8E95A5] mx-1">|</span>}
       </React.Fragment>));
     };
     return (<div className={`space-y-1.5 ${className}`}>
       {label && (<div className="flex items-center justify-between text-xs">
-          <span className="type-label-caps text-[#849495]">{label}</span>
-          <span className="type-mono-sm text-[#38445D]">{value ? `${value.length} chars` : 'empty'}</span>
+          <span className="text-[10px] uppercase font-mono text-[#8E95A5]">{label}</span>
+          <span className="text-[10px] font-mono text-[#8E95A5]">{value ? `${value.length} chars` : 'empty'}</span>
         </div>)}
 
-      <div className={`relative flex items-center bg-[#11141D] border border-[#222938] hover:border-[#38445D] focus-within:border-[#00F0FF] rounded-[4px] transition-all duration-150 ${isCopied ? 'border-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.3)]' : ''}`}>
+      <div className={`relative flex items-center bg-[#08090B] border border-[#212530] hover:border-[#2563EB] focus-within:border-[#2563EB] rounded-[4px] transition-all duration-150 ${isCopied ? 'border-[#2563EB] shadow-sm' : ''}`}>
         {/* Secret Value Area */}
         <div className="flex-1 px-3 py-2.5 overflow-x-auto select-all font-mono">
-          {multiline ? (<pre className="type-mono-sm text-[#F8FAFC] whitespace-pre-wrap break-all leading-relaxed max-h-36 overflow-y-auto">
+          {multiline ? (<pre className="text-xs font-mono text-white whitespace-pre-wrap break-all leading-relaxed max-h-36 overflow-y-auto">
               {isMasked ? '••••••••••••••••••••••••••••••••••••••••••••••••' : value}
-            </pre>) : isMasked ? (<span className="type-mono-md text-[#849495] tracking-[0.2em] select-none font-bold">
+            </pre>) : isMasked ? (<span className="text-sm font-mono text-[#8E95A5] tracking-[0.2em] select-none font-bold">
               ••••••••••••••••••••
-            </span>) : (<div className="type-mono-md leading-tight whitespace-nowrap overflow-x-auto py-0.5">
+            </span>) : (<div className="text-sm font-mono leading-tight whitespace-nowrap overflow-x-auto py-0.5">
               {formatSecretGroups(value)}
             </div>)}
         </div>
 
         {/* Integrated Action Ends (Copy, Reveal, Regenerate, QR) */}
-        <div className="flex items-center gap-1 pr-1.5 shrink-0 bg-[#11141D] border-l border-[#222938] pl-1.5 py-1">
-          {showQr && onShowQr && (<button type="button" onClick={onShowQr} className="p-1.5 text-[#b9cacb] hover:text-[#00F0FF] hover:bg-[#181C28] rounded-[2px] transition-colors" title="View Encrypted QR Code">
+        <div className="flex items-center gap-1 pr-1.5 shrink-0 bg-[#08090B] border-l border-[#212530] pl-1.5 py-1">
+          {showQr && onShowQr && (<button type="button" onClick={onShowQr} className="p-1.5 text-[#8E95A5] hover:text-[#2563EB] hover:bg-[#14171D] rounded-[2px] transition-colors cursor-pointer" title="View Encrypted QR Code">
               <QrCode className="w-4 h-4"/>
             </button>)}
 
-          {allowRegenerate && onRegenerate && (<button type="button" onClick={onRegenerate} className="p-1.5 text-[#b9cacb] hover:text-[#00F0FF] hover:bg-[#181C28] rounded-[2px] transition-colors" title="Regenerate High-Entropy Secret">
+          {allowRegenerate && onRegenerate && (<button type="button" onClick={onRegenerate} className="p-1.5 text-[#8E95A5] hover:text-[#2563EB] hover:bg-[#14171D] rounded-[2px] transition-colors cursor-pointer" title="Regenerate High-Entropy Secret">
               <RefreshCw className="w-4 h-4"/>
             </button>)}
 
-          <button type="button" onClick={() => setIsMasked(!isMasked)} className="p-1.5 text-[#b9cacb] hover:text-[#00F0FF] hover:bg-[#181C28] rounded-[2px] transition-colors" title={isMasked ? 'Reveal Secret Payload' : 'Mask Secret Payload'}>
+          <button type="button" onClick={() => setIsMasked(!isMasked)} className="p-1.5 text-[#8E95A5] hover:text-[#2563EB] hover:bg-[#14171D] rounded-[2px] transition-colors cursor-pointer" title={isMasked ? 'Reveal Secret Payload' : 'Mask Secret Payload'}>
             {isMasked ? <Eye className="w-4 h-4"/> : <EyeOff className="w-4 h-4"/>}
           </button>
 
-          <button type="button" onClick={handleCopy} className={`p-1.5 rounded-[2px] transition-all duration-150 ${isCopied
-            ? 'bg-[#00F0FF] text-[#040507] shadow-[0_0_8px_rgba(0,240,255,0.8)]'
-            : 'text-[#b9cacb] hover:text-[#00F0FF] hover:bg-[#181C28]'}`} title="Copy Secret">
+          <button type="button" onClick={handleCopy} className={`p-1.5 rounded-[2px] transition-all duration-150 cursor-pointer ${isCopied
+            ? 'bg-[#2563EB] text-white shadow-sm'
+            : 'text-[#8E95A5] hover:text-[#2563EB] hover:bg-[#14171D]'}`} title="Copy Secret">
             {isCopied ? <Check className="w-4 h-4"/> : <Copy className="w-4 h-4"/>}
           </button>
         </div>
