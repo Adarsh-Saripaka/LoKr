@@ -32,30 +32,30 @@
     flex-direction: column;
   }
 
-  /* ─── Custom Precision Scrollbar ─── */
+  /* ─── Custom Precision Minimalist Scrollbar ─── */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #040507;
+    background: #08090b;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #222938;
-    border-radius: 2px;
+    background: #212530;
+    border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #38445d;
+    background: #2a303e;
   }
 
-  /* ─── Input Focus Styles ─── */
+  /* ─── Input Focus Styles (Refined Minimalist Focus) ─── */
   input:focus, textarea:focus, select:focus {
     outline: none !important;
-    border-color: #00f0ff !important;
-    box-shadow: 0 0 0 1px #00f0ff, 0 0 12px -2px rgba(0, 240, 255, 0.25) !important;
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 1px #2563eb, 0 0 8px -2px rgba(37, 99, 235, 0.25) !important;
   }
 }
 
@@ -170,7 +170,7 @@
     text-transform: uppercase;
   }
 
-  /* ─── Modern Technical Brutalism Surfaces & Grids ─── */
+  /* ─── Minimalist Lokr Surfaces & Boundaries ─── */
   .bg-surface-void {
     background-color: var(--surface-void);
   }
@@ -191,67 +191,61 @@
     border-color: var(--border-subtle);
   }
 
-  .border-high-contrast {
-    border-color: var(--border-high-contrast);
+  .border-default {
+    border-color: var(--border-default);
   }
 
-  .border-cyan-glow {
-    border-color: var(--primary-accent);
-    box-shadow: 0 0 0 1px #00f0ff, 0 0 16px -2px rgba(0, 240, 255, 0.25);
+  .border-focus {
+    border-color: var(--border-focus);
   }
 
-  /* Technical Enclave Grid Background */
+  .border-blue-glow {
+    border-color: var(--primary-button);
+    box-shadow: 0 0 0 1px #2563eb, 0 0 12px -2px rgba(37, 99, 235, 0.25);
+  }
+
+  /* Subtle Minimalist Mesh Background */
   .bg-enclave-grid {
-    background-color: #040507;
+    background-color: #08090b;
     background-image: 
-      linear-gradient(to right, rgba(34, 41, 56, 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(34, 41, 56, 0.35) 1px, transparent 1px);
+      linear-gradient(to right, rgba(33, 37, 48, 0.25) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(33, 37, 48, 0.25) 1px, transparent 1px);
     background-size: 32px 32px;
   }
 
-  .bg-enclave-radial {
-    background: 
-      radial-gradient(ellipse 60% 40% at 50% -20%, rgba(0, 240, 255, 0.12), transparent 70%),
-      radial-gradient(ellipse 40% 30% at 85% 85%, rgba(0, 114, 255, 0.08), transparent 60%),
-      #040507;
-  }
-
-  /* ─── Micro-Haptic Cyan Flash Feedback ─── */
-  @keyframes cyanFlash {
+  /* ─── Subtle Copy Flash Micro-Feedback ─── */
+  @keyframes copyFlash {
     0% {
-      background-color: rgba(0, 240, 255, 0.4);
-      box-shadow: 0 0 16px rgba(0, 240, 255, 0.8);
-      transform: scale(0.96);
+      background-color: rgba(34, 197, 94, 0.25);
+      transform: scale(0.98);
     }
     50% {
-      background-color: rgba(0, 240, 255, 0.2);
-      box-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
-      transform: scale(1.02);
+      background-color: rgba(34, 197, 94, 0.12);
+      transform: scale(1.01);
     }
     100% {
       background-color: transparent;
-      box-shadow: none;
       transform: scale(1);
     }
   }
 
   .flash-copied {
-    animation: cyanFlash 0.4s ease-out forwards;
+    animation: copyFlash 0.35s ease-out forwards;
   }
 
-  /* ─── Pulse Animations ─── */
-  @keyframes pulseCyan {
+  /* ─── Status Glow / Indicator ─── */
+  @keyframes pulseGreen {
     0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.95); }
+    50% { opacity: 0.6; transform: scale(0.96); }
   }
 
-  .animate-pulse-cyan {
-    animation: pulseCyan 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  .animate-pulse-status {
+    animation: pulseGreen 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 
-  /* ─── Monospace Secret Separator High-Contrast Style ─── */
+  /* ─── Monospace Secret Separator ─── */
   .secret-group-pipe {
-    color: #38445d;
+    color: #2a303e;
     font-weight: 300;
     user-select: none;
     margin: 0 4px;

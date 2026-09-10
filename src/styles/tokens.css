@@ -1,92 +1,60 @@
 /* ═════════════════════════════════════════════════════════════════════
-   loKr Cryptographic Vault — Design System Tokens
-   Architecture: Modern Technical Brutalism & High-Contrast Cryptography
+   Lokr Sovereign Vault — Minimalist B&W Design System Tokens
+   Architecture: High-Contrast Minimalist Dark Aesthetic (Matching UI Mockups)
    ═════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ─── Neutral Foundations & Tonal Stratification ─── */
-  --surface-void: #040507;
-  --surface-base: #090a0f;
-  --surface-panel: #11141d;
-  --surface-raised: #181c28;
+  /* ─── Neutral Foundations (Deep Matte Black & Stratified Charcoal) ─── */
+  --surface-void: #08090b;
+  --surface-base: #0d0f12;
+  --surface-panel: #14171d;
+  --surface-raised: #1c2028;
+  --surface-card: #181b22;
   
-  --surface: #121318;
-  --surface-dim: #121318;
-  --surface-bright: #38393f;
-  --surface-container-lowest: #0d0e13;
-  --surface-container-low: #1a1b21;
-  --surface-container: #1e1f25;
-  --surface-container-high: #292a2f;
-  --surface-container-highest: #34343a;
+  --surface: #0d0f12;
+  --surface-container-lowest: #060709;
+  --surface-container-low: #101217;
+  --surface-container: #15181f;
+  --surface-container-high: #1d212b;
+  --surface-container-highest: #262b37;
   
-  --on-surface: #e3e1e9;
-  --on-surface-variant: #b9cacb;
-  --inverse-surface: #e3e1e9;
-  --inverse-on-surface: #2f3036;
-  --background: #121318;
-  --on-background: #e3e1e9;
-  --surface-variant: #34343a;
+  --on-surface: #f1f3f7;
+  --on-surface-variant: #8e95a5;
+  --inverse-surface: #f1f3f7;
+  --inverse-on-surface: #121418;
+  --background: #08090b;
+  --on-background: #f1f3f7;
 
-  /* ─── Razor-Sharp Precision Boundaries ─── */
-  --border-subtle: #222938;
-  --border-high-contrast: #38445d;
-  --outline: #849495;
-  --outline-variant: #3b494b;
+  /* ─── Precision Minimalist Borders ─── */
+  --border-subtle: #212530;
+  --border-default: #2a303e;
+  --border-focus: #3d4659;
+  --outline: #4a5468;
+  --outline-variant: #262b38;
 
-  /* ─── Cryptographic Accents ─── */
-  --primary-accent: #00f0ff;          /* Hyper Electric Cyan */
-  --primary: #dbfcff;
-  --on-primary: #00363a;
-  --primary-container: #00f0ff;
-  --on-primary-container: #006970;
-  --inverse-primary: #006970;
-  --primary-fixed: #7df4ff;
-  --primary-fixed-dim: #00dbe9;
-  --on-primary-fixed: #002022;
-  --on-primary-fixed-variant: #004f54;
-  --surface-tint: #00dbe9;
+  /* ─── Minimalist Accents (Restrained & High-Contrast) ─── */
+  --primary-button: #2563eb;          /* Clean Lokr active blue from mockup */
+  --primary-button-hover: #1d4ed8;
+  --primary-white-cta: #ffffff;
+  --on-primary-white: #090a0f;
+  
+  --accent-blue: #3b82f6;
+  --accent-green: #22c55e;           /* Positive status / vault unlocked */
+  --accent-red: #ef4444;             /* Delete / destructive */
+  --accent-muted: #64748b;
 
-  --secondary-accent: #0072ff;        /* Deep Cobalt Flux */
-  --secondary: #afc6ff;
-  --on-secondary: #002d6d;
-  --secondary-container: #548dff;
-  --on-secondary-container: #002760;
-  --secondary-fixed: #d9e2ff;
-  --secondary-fixed-dim: #afc6ff;
-  --on-secondary-fixed: #001944;
-  --on-secondary-fixed-variant: #00429a;
+  /* ─── Subtle Shadows & Halos ─── */
+  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.6);
+  --shadow-blue-subtle: 0 0 16px -2px rgba(37, 99, 235, 0.25);
 
-  --tertiary-accent: #10b981;         /* Quantum Jade (Pristine Audit) */
-  --tertiary: #d8ffe7;
-  --on-tertiary: #003824;
-  --tertiary-container: #65f2b5;
-  --on-tertiary-container: #006d4a;
-  --tertiary-fixed: #6ffbbe;
-  --tertiary-fixed-dim: #4edea3;
-  --on-tertiary-fixed: #002113;
-  --on-tertiary-fixed-variant: #005236;
-
-  --destructive-accent: #ff3366;      /* Crimson Alert (Compromised/Revoke) */
-  --error: #ffb4ab;
-  --on-error: #690005;
-  --error-container: #93000a;
-  --on-error-container: #ffdad6;
-
-  --warning-accent: #f59e0b;          /* Warning Amber */
-
-  /* ─── Luminescent Glows ─── */
-  --cyan-glow-subtle: 0 0 16px -2px rgba(0, 240, 255, 0.25);
-  --cyan-glow-intense: 0 0 24px 0px rgba(0, 240, 255, 0.45);
-  --jade-glow: 0 0 16px -2px rgba(16, 185, 129, 0.3);
-  --crimson-glow: 0 0 16px -2px rgba(255, 51, 102, 0.3);
-
-  /* ─── Radii ─── */
-  --radius-sm: 0.125rem;    /* 2px */
-  --radius-default: 0.25rem;/* 4px */
-  --radius-md: 0.375rem;   /* 6px */
-  --radius-lg: 0.5rem;     /* 8px */
-  --radius-xl: 0.75rem;    /* 12px */
-  --radius-full: 9999px;
+  /* ─── Radii (Clean, Refined 6px - 8px) ─── */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 9999px;
 
   /* ─── Spacing ─── */
   --space-2xs: 0.25rem;    /* 4px */
@@ -98,13 +66,11 @@
   --space-2xl: 3rem;       /* 48px */
   --space-3xl: 4rem;       /* 64px */
 
-  --sidebar-width: 18rem;  /* 288px */
-  --inspector-width: 26rem;/* 416px */
-  --gutter-desktop: 1.5rem;
-  --gutter-mobile: 1rem;
+  --sidebar-width: 17rem;
+  --container-max: 72rem;
 
   /* ─── Typography Defaults ─── */
-  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, Menlo, monospace;
 }
