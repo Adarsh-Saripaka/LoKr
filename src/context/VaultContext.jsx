@@ -1,90 +1,231 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { vaultService, VAULT_CATEGORIES } from '../services/mockVaultService';
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../services/mockVaultService";
+import { calculateEntropy } from "../services/webCryptoService";
+import { apiRequest } from "../services/api";
+
 const VaultContext = createContext(null);
+
 export function VaultProvider({ children }) {
-    const [ciphers, setCiphers] = useState(() => vaultService.getCiphers());
-    const [partitions, setPartitions] = useState(() => vaultService.getPartitions());
-    const [isLocked, setIsLocked] = useState(false);
-    const [auditSummary, setAuditSummary] = useState(() => vaultService.getSecurityAuditSummary());
-    const refreshVault = useCallback(() => {
-        setCiphers([...vaultService.getCiphers()]);
-        setPartitions([...vaultService.getPartitions()]);
-        setAuditSummary(vaultService.getSecurityAuditSummary());
-    }, []);
-    const lockVault = useCallback(() => {
-        setIsLocked(true);
-    }, []);
-    const unlockVault = useCallback(async (_passphrase) => {
-        setIsLocked(false);
-        return true;
-    }, []);
-    const addCipher = useCallback((cipherData) => {
-        const newCipher = vaultService.addCipher(cipherData);
-        refreshVault();
-        return newCipher;
-    }, [refreshVault]);
-    const updateCipher = useCallback((id, cipherData) => {
-        const updated = vaultService.updateCipher(id, cipherData);
-        refreshVault();
-        return updated;
-    }, [refreshVault]);
-    const deleteCipher = useCallback((id) => {
-        const success = vaultService.deleteCipher(id);
-        refreshVault();
-        return success;
-    }, [refreshVault]);
-    const toggleFavorite = useCallback((id) => {
-        const fav = vaultService.toggleFavorite(id);
-        refreshVault();
-        return fav;
-    }, [refreshVault]);
-    const exportVault = useCallback(() => {
-        return vaultService.exportVaultJson();
-    }, []);
-    const importVault = useCallback((json) => {
-        const res = vaultService.importVaultJson(json);
-        if (res.success) {
-            refreshVault();
-        }
-        return res;
-    }, [refreshVault]);
-    const resetVault = useCallback(() => {
-        vaultService.resetToDefaults();
-        refreshVault();
-    }, [refreshVault]);
-    // Global shortcut 'Ctrl+L' or 'Cmd+L' to immediately lock
-    useEffect(() => {
-        const handleKey = (e) => {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) {
-                e.preventDefault();
-                lockVault();
-            }
-        };
-        window.addEventListener('keydown', handleKey);
-        return () => window.removeEventListener('keydown', handleKey);
-    }, [lockVault]);
-    const value = {
-        ciphers,
-        partitions,
-        categories: VAULT_CATEGORIES,
-        isLocked,
-        lockVault,
-        unlockVault,
-        addCipher,
-        updateCipher,
-        deleteCipher,
-        toggleFavorite,
-        auditSummary,
-        exportVault,
-        importVault,
-        resetVault,
-        refreshVault,
+  const [ciphers, setCiphers] = useState([]);
+  const [partitions, setPartitions] = useState(VAULT_PARTITIONS);
+  const [isLocked, setIsLocked] = useState(true);
+  const [isSetup, setIsSetup] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const calculateAuditSummary = useCallback((currentCiphers) => {
+    const total = currentCiphers.length;
+    if (total === 0) {
+      return {
+        overallScore: 100,
+        totalCiphers: 0,
+        pristineCount: 0,
+        weakCount: 0,
+        reusedCount: 0,
+        missing2faCount: 0,
+        breachedCount: 0,
+        staleCount: 0,
+      };
+    }
+
+    let pristineCount = 0;
+    let weakCount = 0;
+    let missing2faCount = 0;
+    let staleCount = 0;
+    const passwordMap = new Map();
+    const now = Date.now();
+    const ninetyDays = 90 * 24 * 60 * 60 * 1000;
+
+    for (const c of currentCiphers) {
+      if (c.entropyBits >= 80) pristineCount++;
+      if (c.entropyBits < 60) weakCount++;
+      if (!c.totpSecret && c.categoryId === "logins") missing2faCount++;
+
+      const updatedTime = new Date(c.updatedAt).getTime();
+      if (now - updatedTime > ninetyDays) staleCount++;
+
+      if (c.password) {
+        passwordMap.set(c.password, (passwordMap.get(c.password) || 0) + 1);
+      }
+    }
+
+    let reusedCount = 0;
+    for (const count of passwordMap.values()) {
+      if (count > 1) reusedCount += count;
+    }
+
+    const deductions =
+      weakCount * 12 + reusedCount * 10 + missing2faCount * 4 + staleCount * 2;
+    const overallScore = Math.max(
+      10,
+      Math.min(100, 100 - Math.round(deductions / Math.max(1, total / 2)))
+    );
+
+    return {
+      overallScore,
+      totalCiphers: total,
+      pristineCount,
+      weakCount,
+      reusedCount,
+      missing2faCount,
+      breachedCount: 0,
+      staleCount,
     };
-    return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
+  }, []);
+
+  const [auditSummary, setAuditSummary] = useState(() => calculateAuditSummary([]));
+
+  const refreshVault = useCallback(async () => {
+    try {
+      const data = await apiRequest("/api/vault/ciphers", { method: "GET" });
+      setCiphers(data);
+      setAuditSummary(calculateAuditSummary(data));
+      setPartitions(
+        VAULT_PARTITIONS.map((p) => ({
+          ...p,
+          count: data.filter((c) => c.partitionId === p.id).length,
+        }))
+      );
+    } catch {
+      setIsLocked(true);
+    }
+  }, [calculateAuditSummary]);
+
+  // Initial authentication & setup validation
+  useEffect(() => {
+    async function checkStatus() {
+      try {
+        const res = await apiRequest("/api/auth/status", { method: "GET" });
+        setIsSetup(res.isSetup);
+        setIsLocked(!res.isUnlocked);
+        if (res.isUnlocked) {
+          await refreshVault();
+        }
+      } catch (err) {
+        console.error("Failed to check auth status:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    checkStatus();
+  }, [refreshVault]);
+
+  const unlockVault = useCallback(async (masterPassword) => {
+    const res = await apiRequest("/api/auth/login", {
+      method: "POST",
+      body: { masterPassword },
+    });
+    if (res.success) {
+      setIsLocked(false);
+      await refreshVault();
+      return true;
+    }
+    return false;
+  }, [refreshVault]);
+
+  const setupVault = useCallback(async (masterPassword) => {
+    const res = await apiRequest("/api/auth/setup", {
+      method: "POST",
+      body: { masterPassword },
+    });
+    if (res.success) {
+      setIsSetup(true);
+      setIsLocked(false);
+      await refreshVault();
+      return true;
+    }
+    return false;
+  }, [refreshVault]);
+
+  const lockVault = useCallback(async () => {
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } finally {
+      setIsLocked(true);
+      setCiphers([]);
+    }
+  }, []);
+
+  const addCipher = useCallback(async (cipherData) => {
+    const { bits, score, crackTime } = calculateEntropy(cipherData.password);
+    const enriched = {
+      ...cipherData,
+      securityScore: score,
+      entropyBits: bits,
+      crackTimeText: crackTime,
+    };
+    const created = await apiRequest("/api/vault/ciphers", {
+      method: "POST",
+      body: enriched,
+    });
+    await refreshVault();
+    return created;
+  }, [refreshVault]);
+
+  const updateCipher = useCallback(async (id, updates) => {
+    let entropyUpdates = {};
+    if (updates.password) {
+      const calc = calculateEntropy(updates.password);
+      entropyUpdates = {
+        securityScore: calc.score,
+        entropyBits: calc.bits,
+        crackTimeText: calc.crackTime,
+      };
+    }
+    const updated = await apiRequest(`/api/vault/ciphers/${id}`, {
+      method: "PUT",
+      body: { ...updates, ...entropyUpdates },
+    });
+    await refreshVault();
+    return updated;
+  }, [refreshVault]);
+
+  const deleteCipher = useCallback(async (id) => {
+    const res = await apiRequest(`/api/vault/ciphers/${id}`, { method: "DELETE" });
+    await refreshVault();
+    return res.success;
+  }, [refreshVault]);
+
+  const toggleFavorite = useCallback(async (id) => {
+    const res = await apiRequest(`/api/vault/ciphers/${id}/favorite`, { method: "PATCH" });
+    await refreshVault();
+    return res.isFavorite;
+  }, [refreshVault]);
+
+  // Global Shortcut Ctrl+L / Cmd+L
+  useEffect(() => {
+    const handleKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "l" || e.key === "L")) {
+        e.preventDefault();
+        lockVault();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [lockVault]);
+
+  const value = {
+    ciphers,
+    partitions,
+    categories: VAULT_CATEGORIES,
+    isLocked,
+    isSetup,
+    loading,
+    lockVault,
+    unlockVault,
+    setupVault,
+    addCipher,
+    updateCipher,
+    deleteCipher,
+    toggleFavorite,
+    auditSummary,
+    refreshVault,
+  };
+
+  return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }
+
 export function useVault() {
-    const ctx = useContext(VaultContext);
-    if (!ctx)
-        throw new Error('useVault must be used within a VaultProvider');
-    return ctx;
+  const ctx = useContext(VaultContext);
+  if (!ctx) throw new Error("useVault must be used within a VaultProvider");
+  return ctx;
 }

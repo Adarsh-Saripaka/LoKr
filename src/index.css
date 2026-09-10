@@ -1,5 +1,11 @@
-@import "tailwindcss";
 @import "./styles/tokens.css";
+
+/* Tailwind directives are processed by PostCSS. */
+/* stylelint-disable at-rule-no-unknown */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* stylelint-enable at-rule-no-unknown */
 
 @layer base {
   /* ─── Global Reset & Base Setup ─── */
