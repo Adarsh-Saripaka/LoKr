@@ -66,6 +66,7 @@ loKr aims to be the go-to solution for users who value privacy and self-reliance
 - Add, edit, delete, and view credentials
 - Search credentials
 - Mark credentials as favorites
+- Unsaved changes detection to prevent accidental data loss
 ### Credential Information
 Each stored item includes:
 - Website/App Name
@@ -80,6 +81,7 @@ Each stored item includes:
 ### Security
 - Local encryption (AES-256 planned)
 - Master password hashing (Argon2/bcrypt)
+- **Cryptographic Health & Vulnerability Audit**: Real-time engine that detects weak, reused, or missing 2FA credentials.
 - Show/Hide password toggle
 - Copy password to clipboard
 - Auto-lock on inactivity
@@ -90,6 +92,7 @@ Each stored item includes:
 - Toggle uppercase, lowercase, numbers, symbols
 - Real-time password strength indicator
 ### Organization
+- Vault Partitions (e.g., Personal, Work)
 - Categories
 - Search
 - Filters
@@ -102,6 +105,9 @@ Each stored item includes:
 - Auto-lock timer configuration
 - Clipboard timeout configuration
 - Change master password
+- Entropy Telemetry display toggle
+- Zero Telemetry enforcement toggle
+- Sound Feedback configuration
 ### Explicitly Excluded (Current Version)
 To keep the initial scope focused and fully offline, the following are **out of scope** for this version:
 - Cloud synchronization
@@ -189,3 +195,22 @@ The following tools are used to build and run this project locally:
 - **Git:** Version control and source code management.
 
 *This document is a living reference and will be updated as architecture and feature decisions are finalized.*
+
+---
+
+## 11. Software Design
+
+**Architecture & Design Principles**
+loKr is built upon a **Layered Client-Server Architecture** (3-Tier) to ensure strict Separation of Concerns. By completely decoupling the React presentation layer from the Node.js/Express application layer and the PostgreSQL database, we eliminate the risk of the UI directly interacting with sensitive data storage. This modularity ensures high maintainability, allowing backend cryptography logic and frontend UI to evolve independently without breaking each other. Furthermore, the system strictly adheres to the Single Responsibility Principle, with dedicated modules for routing, session management, and cryptographic primitives.
+
+**Zero-Knowledge Cryptographic Model**
+At the core of loKr's design is a highly secure DEK/KEK (Data Encryption Key / Key Encryption Key) architecture. The system guarantees absolute data sovereignty by ensuring that the user's master password is never stored on the server—only a one-way Argon2 hash is kept. The master password derives a KEK, which then decrypts a randomly generated DEK used to encrypt the actual vault records via AES-256-GCM. This defense-in-depth approach ensures that even if the physical local database is entirely compromised or stolen, user secrets remain mathematically impossible to read.
+
+**UI/UX Design Strategy**
+The user interface was built utilizing a **Component-Driven** approach. We moved away from complex aesthetics to a refined, dark-mode-first "Blue/Dark" theme. This drastically reduces cognitive load by utilizing familiar, premium design patterns and gamifies security auditing through automated health scores, empowering users with immediate, highly legible feedback.
+
+### Architecture Diagram
+- [View Architecture Diagram on Draw.io](https://app.diagrams.net/#G1IXhqwVNjdmnPdLvEtxfK3i7LVGD8m6Ly#%7B%22pageId%22%3A%22wLcSVWpx3zim8gF3E0U7%22%7D)
+
+### UI Wireframes
+- [View UI Wireframes on Figma](https://www.figma.com/design/uAft6Om37ttZa3RiqDMTqV/Untitled?node-id=0-1&p=f&t=7rjtPAa7fLsomL4U-0)
