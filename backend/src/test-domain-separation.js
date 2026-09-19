@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { hashPassword, deriveKey, deriveSubkey, encrypt, decrypt } = require("./crypto");
+const { deriveKey, deriveSubkey, encrypt, decrypt } = require("./crypto");
 
 async function runTest() {
   try {
@@ -33,7 +33,7 @@ async function runTest() {
     console.log("Testing end-to-end envelope encryption with derived K_kek...");
     
     // Setup
-    const originalDek = crypto.randomBytes(32);
+    const originalDek = crypto.randomBytes(16); // Must be 16 bytes!
     const { encryptedPayload: wrappedDek, iv: wrappedDekIv } = encrypt(originalDek.toString("base64"), kKek1);
     
     // Add Credential

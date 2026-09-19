@@ -3,11 +3,12 @@ const crypto = require("crypto");
 const TIMEOUT_MS = (parseInt(process.env.SESSION_TIMEOUT_MINUTES, 10) || 15) * 60 * 1000;
 const sessions = new Map();
 
-function createSession(userId, dek) {
+function createSession(userId, dek, kMac) {
   const sessionId = crypto.randomBytes(32).toString("hex");
   sessions.set(sessionId, {
     userId,
     dek,
+    kMac,
     expiresAt: Date.now() + TIMEOUT_MS,
   });
   return sessionId;

@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const { encrypt, decrypt } = require("./crypto");
 
-const originalDek = crypto.randomBytes(32);
+const originalDek = crypto.randomBytes(16);
 const credentialPlaintext = { password: "test" };
 
 const { encryptedPayload: credPayload, iv: credIv } = encrypt(credentialPlaintext, originalDek);

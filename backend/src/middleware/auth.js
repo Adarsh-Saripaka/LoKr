@@ -1,7 +1,7 @@
 const { getSession } = require("../session");
 
 function requireAuth(req, res, next) {
-  const sessionId = req.cookies.lokr_session;
+  const sessionId = req.cookies?.lokr_session;
   const session = getSession(sessionId);
 
   if (!session) {
@@ -10,6 +10,7 @@ function requireAuth(req, res, next) {
 
   req.user = { id: session.userId };
   req.dek = session.dek;
+  req.kMac = session.kMac;
   next();
 }
 

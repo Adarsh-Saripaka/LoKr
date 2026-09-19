@@ -2,10 +2,13 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    master_password_hash TEXT NOT NULL,
+    auth_verifier TEXT NOT NULL,
     kdf_salt BYTEA NOT NULL,
     wrapped_dek BYTEA NOT NULL,
     wrapped_dek_iv BYTEA NOT NULL,
+    wrapped_dek_via_rk BYTEA NOT NULL,
+    wrapped_dek_via_rk_iv BYTEA NOT NULL,
+    rk_m0 TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

@@ -1,16 +1,25 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../db");
+const { deriveKey, deriveSubkey, encrypt, decrypt } = require("../crypto");
+const { splitSecret, combineShares, bigIntTo16ByteBuffer } = require("../crypto/asmuthBloom");
 const { requireAuth } = require("../middleware/auth");
 const { createSession, destroySession, getSession } = require("../session");
+const ratelimit = require("express-rate-limit");
 
 const router = express.Router();
+
+const loginlimiter = ratelimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: "Too many login attempts. Try again later." }
+});
 
 router.get("/status", async (req, res) => {
   try {
     const userCheck = await pool.query("SELECT id FROM users LIMIT 1");
     const isSetup = userCheck.rowCount > 0;
-    const session = getSession(req.cookies.lokr_session);
+    const session = getSession(req.cookies?.lokr_session);
 
     res.json({ isSetup, isUnlocked: Boolean(session) });
   } catch (err) {
@@ -31,21 +40,49 @@ router.post("/setup", async (req, res) => {
     }
 
     const salt = crypto.randomBytes(16);
-    const passwordHash = await hashPassword(masterPassword, salt);
-    const kek = await deriveKey(masterPassword, salt);
+    
+    // 1. Derive K_master
+    const kMaster = await deriveKey(masterPassword, salt);
+    
+    // 2. Derive K_auth (verifier) and store as hex
+    const kAuth = await deriveSubkey(kMaster, "lokr:auth:v1");
+    const authVerifier = kAuth.toString("hex");
 
-    // Generate DEK
+    // 3. Derive K_KEK
+    const kKek = await deriveSubkey(kMaster, "lokr:kek:v1");
+
+    // 4. Derive K_mac
+    const kMac = await deriveSubkey(kMaster, "lokr:mac:v1");
+
+    // 5. Generate random 16-byte DEK
     const dek = crypto.randomBytes(16);
-    // Wrap DEK with KEK
-    const { encryptedPayload: wrappedDek, iv: wrappedDekIv } = encrypt(dek.toString("base64"), kek);
+    
+    // 6. Wrap DEK with K_KEK
+    const { encryptedPayload: wrappedDek, iv: wrappedDekIv } = encrypt(dek.toString("base64"), kKek);
+
+    // 7. Generate random 16-byte Recovery Key (RK)
+    const rk = crypto.randomBytes(16);
+
+    // 8. Wrap DEK a second time under RK
+    const { encryptedPayload: wrappedDekViaRk, iv: wrappedDekViaRkIv } = encrypt(
+      dek.toString("base64"),
+      rk
+    );
+
+    // 9. Split RK using Asmuth-Bloom (t=2, n=3)
+    const rkBigInt = BigInt("0x" + rk.toString("hex"));
+    const { m0, shares } = splitSecret(rkBigInt, 2, 3);
 
     const result = await pool.query(
-      "INSERT INTO users (master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv) VALUES ($1, $2, $3, $4) RETURNING id",
-      [passwordHash, salt, wrappedDek, wrappedDekIv]
+      `INSERT INTO users (
+        auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv,
+        wrapped_dek_via_rk, wrapped_dek_via_rk_iv, rk_m0
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [authVerifier, salt, wrappedDek, wrappedDekIv, wrappedDekViaRk, wrappedDekViaRkIv, m0]
     );
 
     const userId = result.rows[0].id;
-    const sessionId = createSession(userId, dek);
+    const sessionId = createSession(userId, dek, kMac);
 
     res.cookie("lokr_session", sessionId, {
       httpOnly: true,
@@ -53,17 +90,87 @@ router.post("/setup", async (req, res) => {
       secure: false,
     });
 
-    res.json({ success: true, message: "Vault initialized and unlocked" });
+    res.json({
+      success: true,
+      message: "Vault initialized and unlocked",
+      shares,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-const ratelimit = require("express-rate-limit");
-const loginlimiter = ratelimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: { error: "Too many login attempts. Try again later." }
+
+router.post("/recover", async (req, res) => {
+  const { shares, newMasterPassword } = req.body;
+  if (!Array.isArray(shares) || shares.length < 2) {
+    return res.status(400).json({ error: "At least 2 recovery shares are required" });
+  }
+  if (!newMasterPassword || newMasterPassword.length < 8) {
+    return res.status(400).json({ error: "New master password must be at least 8 characters" });
+  }
+
+  try {
+    const userRes = await pool.query(
+      "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users LIMIT 1"
+    );
+    if (userRes.rowCount === 0) {
+      return res.status(400).json({ error: "Vault not set up yet" });
+    }
+
+    const user = userRes.rows[0];
+    if (!user.rk_m0 || !user.wrapped_dek_via_rk || !user.wrapped_dek_via_rk_iv) {
+      return res.status(400).json({ error: "Recovery key metadata not found for this vault" });
+    }
+
+    let dek;
+    try {
+      const recoveredRkBigInt = combineShares(shares, user.rk_m0, 2);
+      const rkBuffer = bigIntTo16ByteBuffer(recoveredRkBigInt);
+
+      const dekBase64 = decrypt(user.wrapped_dek_via_rk, user.wrapped_dek_via_rk_iv, rkBuffer);
+      dek = Buffer.from(dekBase64, "base64");
+      if (dek.length !== 16) {
+        throw new Error("Invalid recovered DEK length");
+      }
+    } catch (recErr) {
+      return res.status(400).json({
+        error: "Recovery failed — shares may be invalid or insufficient.",
+      });
+    }
+
+    // Derive new keys from newMasterPassword
+    const newSalt = crypto.randomBytes(16);
+    const newKMaster = await deriveKey(newMasterPassword, newSalt);
+    const newKAuth = await deriveSubkey(newKMaster, "lokr:auth:v1");
+    const newAuthVerifier = newKAuth.toString("hex");
+    const newKek = await deriveSubkey(newKMaster, "lokr:kek:v1");
+    const newKMac = await deriveSubkey(newKMaster, "lokr:mac:v1");
+
+    // Re-wrap recovered DEK under new KEK
+    const { encryptedPayload: newWrappedDek, iv: newWrappedDekIv } = encrypt(
+      dek.toString("base64"),
+      newKek
+    );
+
+    await pool.query(
+      "UPDATE users SET auth_verifier = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
+      [newAuthVerifier, newSalt, newWrappedDek, newWrappedDekIv, user.id]
+    );
+
+    const sessionId = createSession(user.id, dek, newKMac);
+
+    res.cookie("lokr_session", sessionId, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: false,
+    });
+
+    res.json({ success: true, message: "Vault recovered and unlocked with new master password" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
+
 router.post("/login", loginlimiter, async (req, res) => {
   const { masterPassword } = req.body;
   if (!masterPassword) {
@@ -71,25 +178,35 @@ router.post("/login", loginlimiter, async (req, res) => {
   }
 
   try {
-    const userRes = await pool.query("SELECT id, master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users LIMIT 1");
+    const userRes = await pool.query("SELECT id, auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users LIMIT 1");
     if (userRes.rowCount === 0) {
       return res.status(400).json({ error: "Vault not set up yet" });
     }
 
     const user = userRes.rows[0];
-    const valid = await verifyPassword(user.master_password_hash, masterPassword);
-
-    if (!valid) {
+    
+    // 1. Derive K_master
+    const kMaster = await deriveKey(masterPassword, user.kdf_salt);
+    
+    // 2. Derive K_auth and verify
+    const kAuth = await deriveSubkey(kMaster, "lokr:auth:v1");
+    
+    const storedVerifier = Buffer.from(user.auth_verifier, "hex");
+    if (kAuth.length !== storedVerifier.length || !crypto.timingSafeEqual(kAuth, storedVerifier)) {
       return res.status(401).json({ error: "Invalid master password" });
     }
 
-    const kek = await deriveKey(masterPassword, user.kdf_salt);
+    // 3. Derive K_KEK
+    const kKek = await deriveSubkey(kMaster, "lokr:kek:v1");
+    
+    // 4. Derive K_mac
+    const kMac = await deriveSubkey(kMaster, "lokr:mac:v1");
 
-    // Unwrap DEK
-    const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, kek);
+    // 5. Unwrap DEK
+    const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, kKek);
     const dek = Buffer.from(dekBase64, "base64");
 
-    const sessionId = createSession(user.id, dek);
+    const sessionId = createSession(user.id, dek, kMac);
 
     res.cookie("lokr_session", sessionId, {
       httpOnly: true,
@@ -104,7 +221,7 @@ router.post("/login", loginlimiter, async (req, res) => {
 });
 
 router.post("/logout", (req, res) => {
-  destroySession(req.cookies.lokr_session);
+  destroySession(req.cookies?.lokr_session);
   res.clearCookie("lokr_session");
   res.json({ success: true, message: "Vault locked" });
 });
@@ -116,33 +233,46 @@ router.post("/change-password", requireAuth, async (req, res) => {
   }
 
   try {
-    const userRes = await pool.query("SELECT id, master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users WHERE id = $1", [req.user.id]);
+    const userRes = await pool.query("SELECT id, auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users WHERE id = $1", [req.user.id]);
     if (userRes.rowCount === 0) {
       return res.status(404).json({ error: "User not found" });
     }
 
     const user = userRes.rows[0];
-    const valid = await verifyPassword(user.master_password_hash, currentPassword);
-
-    if (!valid) {
+    
+    // 1. Verify current password
+    const currentKMaster = await deriveKey(currentPassword, user.kdf_salt);
+    const currentKAuth = await deriveSubkey(currentKMaster, "lokr:auth:v1");
+    
+    const storedVerifier = Buffer.from(user.auth_verifier, "hex");
+    if (currentKAuth.length !== storedVerifier.length || !crypto.timingSafeEqual(currentKAuth, storedVerifier)) {
       return res.status(401).json({ error: "Invalid current master password" });
     }
 
-    const currentKek = await deriveKey(currentPassword, user.kdf_salt);
+    // 2. Unwrap DEK using old KEK
+    const currentKek = await deriveSubkey(currentKMaster, "lokr:kek:v1");
     const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, currentKek);
 
-    // Derive new KEK
+    // 3. Derive new parameters for new password
     const newSalt = crypto.randomBytes(16);
-    const newPasswordHash = await hashPassword(newPassword, newSalt);
-    const newKek = await deriveKey(newPassword, newSalt);
+    const newKMaster = await deriveKey(newPassword, newSalt);
+    const newKAuth = await deriveSubkey(newKMaster, "lokr:auth:v1");
+    const newAuthVerifier = newKAuth.toString("hex");
+    const newKek = await deriveSubkey(newKMaster, "lokr:kek:v1");
+    const newKMac = await deriveSubkey(newKMaster, "lokr:mac:v1");
 
-    // Re-wrap DEK
+    // 4. Re-wrap DEK
     const { encryptedPayload: newWrappedDek, iv: newWrappedDekIv } = encrypt(dekBase64, newKek);
 
     await pool.query(
-      "UPDATE users SET master_password_hash = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
-      [newPasswordHash, newSalt, newWrappedDek, newWrappedDekIv, req.user.id]
+      "UPDATE users SET auth_verifier = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
+      [newAuthVerifier, newSalt, newWrappedDek, newWrappedDekIv, req.user.id]
     );
+
+    const session = getSession(req.cookies?.lokr_session);
+    if (session) {
+      session.kMac = newKMac;
+    }
 
     res.json({ success: true, message: "Master password changed successfully" });
   } catch (err) {
