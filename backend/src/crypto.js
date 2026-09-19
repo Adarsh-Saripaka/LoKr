@@ -1,10 +1,10 @@
+// Vault encryption: ASCON-128a (NIST SP 800-232), replacing AES-256-GCM. Master password KDF: Argon2id (unchanged).
 const crypto = require("crypto");
 const argon2 = require("argon2");
+const JsAscon = require("js-ascon");
 
-const ALGORITHM = "aes-256-gcm";
-const IV_LENGTH = 12; // 96 bits for GCM
-const KEY_LENGTH = 32; // 256 bits
-const TAG_LENGTH = 16; // 128-bit authentication tag
+const NONCE_LENGTH = 16; 
+const KEY_LENGTH = 32; // Kept at 32 for deriveKey compatibility
 
 async function deriveKey(masterPassword, salt) {
   return await argon2.hash(masterPassword, {
@@ -27,31 +27,30 @@ async function verifyPassword(hash, masterPassword) {
 }
 
 function encrypt(data, key) {
-  const iv = crypto.randomBytes(IV_LENGTH);
-  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
-
+  const nonce = crypto.randomBytes(NONCE_LENGTH);
   const payloadString = typeof data === "object" ? JSON.stringify(data) : String(data);
-  const encrypted = Buffer.concat([cipher.update(payloadString, "utf8"), cipher.final()]);
-  const authTag = cipher.getAuthTag();
-
-  // Concatenate ciphertext + tag into one payload
-  const combinedPayload = Buffer.concat([encrypted, authTag]);
+  const asconKey = Uint8Array.from(key.subarray(0, 16));
+  const asconNonce = Uint8Array.from(nonce);
+  
+  const ciphertextByteArray = JsAscon.encrypt(asconKey, asconNonce, "", payloadString);
+  const encryptedPayload = Buffer.from(ciphertextByteArray);
 
   return {
-    encryptedPayload: combinedPayload,
-    iv: iv,
+    encryptedPayload: encryptedPayload,
+    iv: nonce,
   };
 }
 
 function decrypt(encryptedPayload, iv, key) {
-  const authTag = encryptedPayload.subarray(encryptedPayload.length - TAG_LENGTH);
-  const ciphertext = encryptedPayload.subarray(0, encryptedPayload.length - TAG_LENGTH);
-
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-
-  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  const decodedStr = decrypted.toString("utf8");
+  const asconKey = Uint8Array.from(key.subarray(0, 16));
+  const asconIv = Uint8Array.from(iv);
+  const asconPayload = Uint8Array.from(encryptedPayload);
+  
+  const decryptedBytes = JsAscon.decrypt(asconKey, asconIv, "", asconPayload);
+  if (!decryptedBytes) {
+      throw new Error("Decryption failed");
+  }
+  const decodedStr = Buffer.from(decryptedBytes).toString("utf8");
 
   try {
     return JSON.parse(decodedStr);

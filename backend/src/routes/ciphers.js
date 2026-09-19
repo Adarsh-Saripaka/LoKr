@@ -20,7 +20,7 @@ router.get("/", async (req, res) => {
     );
 
     const ciphers = result.rows.map((row) => {
-      const decryptedData = decrypt(row.encrypted_payload, row.encryption_iv, req.derivedKey);
+      const decryptedData = decrypt(row.encrypted_payload, row.encryption_iv, req.dek);
 
       return {
         id: row.id,
@@ -63,7 +63,7 @@ router.post("/", async (req, res) => {
       crackTimeText: cipher.crackTimeText || "Instant",
     };
 
-    const { encryptedPayload, iv } = encrypt(sensitivePayload, req.derivedKey);
+    const { encryptedPayload, iv } = encrypt(sensitivePayload, req.dek);
 
     const result = await pool.query(
       `INSERT INTO credentials (
@@ -114,7 +114,7 @@ router.put("/:id", async (req, res) => {
       crackTimeText: cipher.crackTimeText || "Instant",
     };
 
-    const { encryptedPayload, iv } = encrypt(sensitivePayload, req.derivedKey);
+    const { encryptedPayload, iv } = encrypt(sensitivePayload, req.dek);
 
     const result = await pool.query(
       `UPDATE credentials

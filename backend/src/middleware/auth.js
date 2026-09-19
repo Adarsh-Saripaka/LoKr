@@ -9,7 +9,7 @@ function requireAuth(req, res, next) {
   }
 
   req.user = { id: session.userId };
-  req.derivedKey = session.derivedKey;
+  req.dek = session.dek;
   next();
 }
 

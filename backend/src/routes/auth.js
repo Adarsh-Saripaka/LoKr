@@ -1,7 +1,8 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../db");
-const { hashPassword, verifyPassword, deriveKey } = require("../crypto");
+const { hashPassword, verifyPassword, deriveKey, encrypt, decrypt } = require("../crypto");
+const { requireAuth } = require("../middleware/auth");
 const { createSession, destroySession, getSession } = require("../session");
 
 const router = express.Router();
@@ -32,15 +33,20 @@ router.post("/setup", async (req, res) => {
 
     const salt = crypto.randomBytes(16);
     const passwordHash = await hashPassword(masterPassword, salt);
+    const kek = await deriveKey(masterPassword, salt);
+
+    // Generate DEK
+    const dek = crypto.randomBytes(32);
+    // Wrap DEK with KEK
+    const { encryptedPayload: wrappedDek, iv: wrappedDekIv } = encrypt(dek.toString("base64"), kek);
 
     const result = await pool.query(
-      "INSERT INTO users (master_password_hash, kdf_salt) VALUES ($1, $2) RETURNING id",
-      [passwordHash, salt]
+      "INSERT INTO users (master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv) VALUES ($1, $2, $3, $4) RETURNING id",
+      [passwordHash, salt, wrappedDek, wrappedDekIv]
     );
 
     const userId = result.rows[0].id;
-    const derivedKey = await deriveKey(masterPassword, salt);
-    const sessionId = createSession(userId, derivedKey);
+    const sessionId = createSession(userId, dek);
 
     res.cookie("lokr_session", sessionId, {
       httpOnly: true,
@@ -61,7 +67,7 @@ router.post("/login", async (req, res) => {
   }
 
   try {
-    const userRes = await pool.query("SELECT id, master_password_hash, kdf_salt FROM users LIMIT 1");
+    const userRes = await pool.query("SELECT id, master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users LIMIT 1");
     if (userRes.rowCount === 0) {
       return res.status(400).json({ error: "Vault not set up yet" });
     }
@@ -73,8 +79,13 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Invalid master password" });
     }
 
-    const derivedKey = await deriveKey(masterPassword, user.kdf_salt);
-    const sessionId = createSession(user.id, derivedKey);
+    const kek = await deriveKey(masterPassword, user.kdf_salt);
+    
+    // Unwrap DEK
+    const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, kek);
+    const dek = Buffer.from(dekBase64, "base64");
+
+    const sessionId = createSession(user.id, dek);
 
     res.cookie("lokr_session", sessionId, {
       httpOnly: true,
@@ -92,6 +103,47 @@ router.post("/logout", (req, res) => {
   destroySession(req.cookies.lokr_session);
   res.clearCookie("lokr_session");
   res.json({ success: true, message: "Vault locked" });
+});
+
+router.post("/change-password", requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword || newPassword.length < 8) {
+    return res.status(400).json({ error: "Current password and new password (min 8 chars) required" });
+  }
+
+  try {
+    const userRes = await pool.query("SELECT id, master_password_hash, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users WHERE id = $1", [req.user.id]);
+    if (userRes.rowCount === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const user = userRes.rows[0];
+    const valid = await verifyPassword(user.master_password_hash, currentPassword);
+
+    if (!valid) {
+      return res.status(401).json({ error: "Invalid current master password" });
+    }
+
+    const currentKek = await deriveKey(currentPassword, user.kdf_salt);
+    const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, currentKek);
+
+    // Derive new KEK
+    const newSalt = crypto.randomBytes(16);
+    const newPasswordHash = await hashPassword(newPassword, newSalt);
+    const newKek = await deriveKey(newPassword, newSalt);
+
+    // Re-wrap DEK
+    const { encryptedPayload: newWrappedDek, iv: newWrappedDekIv } = encrypt(dekBase64, newKek);
+
+    await pool.query(
+      "UPDATE users SET master_password_hash = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
+      [newPasswordHash, newSalt, newWrappedDek, newWrappedDekIv, req.user.id]
+    );
+
+    res.json({ success: true, message: "Master password changed successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;
