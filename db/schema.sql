@@ -4,6 +4,8 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     master_password_hash TEXT NOT NULL,
     kdf_salt BYTEA NOT NULL,
+    wrapped_dek BYTEA NOT NULL,
+    wrapped_dek_iv BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

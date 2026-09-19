@@ -1,7 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../db");
-const { hashPassword, verifyPassword, deriveKey, encrypt, decrypt } = require("../crypto");
 const { requireAuth } = require("../middleware/auth");
 const { createSession, destroySession, getSession } = require("../session");
 
@@ -36,7 +35,7 @@ router.post("/setup", async (req, res) => {
     const kek = await deriveKey(masterPassword, salt);
 
     // Generate DEK
-    const dek = crypto.randomBytes(32);
+    const dek = crypto.randomBytes(16);
     // Wrap DEK with KEK
     const { encryptedPayload: wrappedDek, iv: wrappedDekIv } = encrypt(dek.toString("base64"), kek);
 
@@ -59,8 +58,13 @@ router.post("/setup", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-router.post("/login", async (req, res) => {
+const ratelimit = require("express-rate-limit");
+const loginlimiter = ratelimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: "Too many login attempts. Try again later." }
+});
+router.post("/login", loginlimiter, async (req, res) => {
   const { masterPassword } = req.body;
   if (!masterPassword) {
     return res.status(400).json({ error: "Master password required" });
@@ -80,7 +84,7 @@ router.post("/login", async (req, res) => {
     }
 
     const kek = await deriveKey(masterPassword, user.kdf_salt);
-    
+
     // Unwrap DEK
     const dekBase64 = decrypt(user.wrapped_dek, user.wrapped_dek_iv, kek);
     const dek = Buffer.from(dekBase64, "base64");
