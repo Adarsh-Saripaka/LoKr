@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../services/mockVaultService";
+import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
 import { apiRequest } from "../services/api";
 
@@ -29,34 +29,28 @@ export function VaultProvider({ children }) {
 
     let pristineCount = 0;
     let weakCount = 0;
+    const passwordCounts = {};
     let missing2faCount = 0;
     let staleCount = 0;
-    const passwordMap = new Map();
     const now = Date.now();
-    const ninetyDays = 90 * 24 * 60 * 60 * 1000;
+    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
 
     for (const c of currentCiphers) {
-      if (c.entropyBits >= 80) pristineCount++;
-      if (c.entropyBits < 60) weakCount++;
-      if (!c.totpSecret && c.categoryId === "logins") missing2faCount++;
-
-      const updatedTime = new Date(c.updatedAt).getTime();
-      if (now - updatedTime > ninetyDays) staleCount++;
-
       if (c.password) {
-        passwordMap.set(c.password, (passwordMap.get(c.password) || 0) + 1);
+        passwordCounts[c.password] = (passwordCounts[c.password] || 0) + 1;
+        if ((c.securityScore || 0) < 60) weakCount++;
       }
+      if (!c.totpSecret) missing2faCount++;
+      if (c.updatedAt && now - new Date(c.updatedAt).getTime() > ninetyDaysMs) {
+        staleCount++;
+      }
+      if ((c.securityScore || 0) >= 80 && c.totpSecret) pristineCount++;
     }
 
-    let reusedCount = 0;
-    for (const count of passwordMap.values()) {
-      if (count > 1) reusedCount += count;
-    }
-
-    const deductions =
-      weakCount * 12 + reusedCount * 10 + missing2faCount * 4 + staleCount * 2;
+    const reusedCount = Object.values(passwordCounts).filter((cnt) => cnt > 1).length;
+    const deductions = weakCount * 15 + reusedCount * 25 + missing2faCount * 5 + staleCount * 5;
     const overallScore = Math.max(
-      10,
+      0,
       Math.min(100, 100 - Math.round(deductions / Math.max(1, total / 2)))
     );
 
@@ -90,24 +84,28 @@ export function VaultProvider({ children }) {
     }
   }, [calculateAuditSummary]);
 
+  const [vaults, setVaults] = useState([]);
+
   // Initial authentication & setup validation
-  useEffect(() => {
-    async function checkStatus() {
-      try {
-        const res = await apiRequest("/api/auth/status", { method: "GET" });
-        setIsSetup(res.isSetup);
-        setIsLocked(!res.isUnlocked);
-        if (res.isUnlocked) {
-          await refreshVault();
-        }
-      } catch (err) {
-        console.error("Failed to check auth status:", err);
-      } finally {
-        setLoading(false);
+  const checkStatus = useCallback(async () => {
+    try {
+      const res = await apiRequest("/api/auth/status", { method: "GET" });
+      setIsSetup(res.isSetup);
+      setIsLocked(!res.isUnlocked);
+      setVaults(res.vaults || []);
+      if (res.isUnlocked) {
+        await refreshVault();
       }
+    } catch (err) {
+      console.error("Failed to check auth status:", err);
+    } finally {
+      setLoading(false);
     }
-    checkStatus();
   }, [refreshVault]);
+
+  useEffect(() => {
+    checkStatus();
+  }, [checkStatus]);
 
   const unlockVault = useCallback(async (masterPassword) => {
     const res = await apiRequest("/api/auth/login", {
@@ -116,11 +114,12 @@ export function VaultProvider({ children }) {
     });
     if (res.success) {
       setIsLocked(false);
+      await checkStatus();
       await refreshVault();
       return true;
     }
     return false;
-  }, [refreshVault]);
+  }, [checkStatus, refreshVault]);
 
   const setupVault = useCallback(async (masterPassword) => {
     const res = await apiRequest("/api/auth/setup", {
@@ -131,9 +130,46 @@ export function VaultProvider({ children }) {
       setIsSetup(true);
       setIsLocked(false);
       await refreshVault();
-      return true;
+      return { success: true, shares: res.shares };
     }
-    return false;
+    return { success: false, error: res.error };
+  }, [refreshVault]);
+
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const res = await apiRequest("/api/auth/change-password", {
+      method: "POST",
+      body: { currentPassword, newPassword },
+    });
+    return res;
+  }, []);
+
+  const recoverVault = useCallback(async (shares, newMasterPassword) => {
+    const res = await apiRequest("/api/auth/recover", {
+      method: "POST",
+      body: { shares, newMasterPassword },
+    });
+    if (res.success) {
+      setIsSetup(true);
+      setIsLocked(false);
+      await refreshVault();
+      return res;
+    }
+    return { success: false, error: res.error };
+  }, [refreshVault]);
+
+  const exportVault = useCallback(async () => {
+    return await apiRequest("/api/vault/export", { method: "GET" });
+  }, []);
+
+  const importVault = useCallback(async (bundle, mac) => {
+    const res = await apiRequest("/api/vault/import", {
+      method: "POST",
+      body: { bundle, mac },
+    });
+    if (res.success) {
+      await refreshVault();
+    }
+    return res;
   }, [refreshVault]);
 
   const lockVault = useCallback(async () => {
@@ -143,6 +179,14 @@ export function VaultProvider({ children }) {
       setIsLocked(true);
       setCiphers([]);
     }
+  }, []);
+
+  const resetVault = useCallback(async () => {
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } catch (_) {}
+    setIsLocked(true);
+    setCiphers([]);
   }, []);
 
   const addCipher = useCallback(async (cipherData) => {
@@ -209,10 +253,17 @@ export function VaultProvider({ children }) {
     categories: VAULT_CATEGORIES,
     isLocked,
     isSetup,
+    vaults,
     loading,
+    checkStatus,
     lockVault,
     unlockVault,
     setupVault,
+    changePassword,
+    recoverVault,
+    exportVault,
+    importVault,
+    resetVault,
     addCipher,
     updateCipher,
     deleteCipher,

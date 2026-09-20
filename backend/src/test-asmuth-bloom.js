@@ -223,6 +223,83 @@ async function runAsmuthBloomTests() {
     } else {
       console.log("FAIL: Recovered vault credentials check failed:", creds);
     }
+
+    // Test 4: Regression test — Reuse of old shares after recovery MUST be rejected
+    console.log("\nTest 4: Regression Test — Attempt recovery again with the old setup shares");
+    const replayedRecoveryRes = await fetch(`${baseUrl}/api/auth/recover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shares: [savedShares[0], savedShares[2]], // OLD shares from setup
+        newMasterPassword: "attackerHijackPassword999!",
+      }),
+    });
+    const replayedRecoveryData = await replayedRecoveryRes.json();
+    if (replayedRecoveryRes.status === 400) {
+      console.log("PASS: Replay recovery attack with old shares rejected with 400 (Old shares successfully invalidated)");
+    } else {
+      console.log("FAIL: Replay recovery attack with old shares succeeded or returned non-400:", replayedRecoveryRes.status, replayedRecoveryData);
+    }
+
+    // Also verify that the newly rotated shares from recovery DO work!
+    const newRotatedShares = recoverData.shares;
+    const secondRecoveryWithNewSharesRes = await fetch(`${baseUrl}/api/auth/recover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shares: [newRotatedShares[0], newRotatedShares[1]],
+        newMasterPassword: "validSecondRecoveryPassword000!",
+      }),
+    });
+    const secondRecoveryData = await secondRecoveryWithNewSharesRes.json();
+    if (secondRecoveryWithNewSharesRes.ok && secondRecoveryData.success && secondRecoveryData.shares) {
+      console.log("PASS: Recovery with new rotated shares succeeded and produced another fresh set of shares");
+    } else {
+      console.log("FAIL: Recovery with new rotated shares failed:", secondRecoveryWithNewSharesRes.status, secondRecoveryData);
+    }
+
+    // Test 5: /change-password rotation test
+    console.log("\nTest 5: Routine /change-password rotates recovery shares and invalidates prior shares");
+    // Login with validSecondRecoveryPassword000!
+    const postSecondRecoveryLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ masterPassword: "validSecondRecoveryPassword000!" }),
+    });
+    const postLoginCookie = postSecondRecoveryLogin.headers.get("set-cookie")?.split(";")[0];
+
+    // Call change-password
+    const changePwRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: postLoginCookie,
+      },
+      body: JSON.stringify({
+        currentPassword: "validSecondRecoveryPassword000!",
+        newPassword: "routineRotatedPassword111!",
+      }),
+    });
+    const changePwData = await changePwRes.json();
+    if (!changePwRes.ok || !changePwData.shares) {
+      throw new Error(`Change password failed: ${JSON.stringify(changePwData)}`);
+    }
+
+    // Prior shares (secondRecoveryData.shares) should now be rejected for recovery!
+    const oldPriorSharesRes = await fetch(`${baseUrl}/api/auth/recover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shares: [secondRecoveryData.shares[0], secondRecoveryData.shares[1]],
+        newMasterPassword: "hijackAttemptAfterChangePw222!",
+      }),
+    });
+    const oldPriorSharesData = await oldPriorSharesRes.json();
+    if (oldPriorSharesRes.status === 400) {
+      console.log("PASS: Recovery with pre-change-password shares rejected with 400 (Routine password change rotated recovery key)");
+    } else {
+      console.log("FAIL: Old shares after change-password were not rejected:", oldPriorSharesRes.status, oldPriorSharesData);
+    }
   } catch (err) {
     console.error("FAIL: Error in end-to-end recovery test:", err);
   } finally {

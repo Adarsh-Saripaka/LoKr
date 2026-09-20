@@ -23,29 +23,48 @@ export const AuditPage = () => {
       {/* ─── Header ─── */}
       <header className="p-4 bg-[#14171D] border-b border-[#212530] flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => navigate('/vault')} className="p-1.5 text-[#2563EB] bg-[#08090B] border border-[#212530] hover:border-[#2563EB] rounded-[4px] transition-colors cursor-pointer">
+          <button 
+            type="button" 
+            onClick={() => navigate('/vault')} 
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#2563EB] bg-[#08090B] border border-[#212530] hover:border-[#2563EB] rounded-[4px] transition-colors cursor-pointer"
+            title="Back to Vault"
+          >
             <ArrowLeft className="w-4 h-4"/>
+            <span>Back to Vault</span>
           </button>
           <div>
             <h1 className="text-sm font-semibold text-white">Cryptographic Health & Vulnerability Audit</h1>
-            <p className="text-[10px] font-mono text-[#8E95A5]">REAL-TIME ZERO-KNOWLEDGE AUDIT ENGINE</p>
+            <p className="text-[10px] font-mono text-[#8E95A5]">REAL-TIME AUDIT ENGINE</p>
           </div>
         </div>
 
-        <button type="button" onClick={() => {
-            toast.success('Live audit completed: All local ciphers validated', {
+        <div className="flex items-center gap-2">
+          <button 
+            type="button" 
+            onClick={() => navigate('/')} 
+            className="px-3 py-1.5 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] text-xs text-[#8E95A5] hover:text-white rounded-[4px] transition-colors cursor-pointer"
+          >
+            Landing Page
+          </button>
+          <button 
+            type="button" 
+            onClick={() => {
+              toast.success('Live audit completed: All local ciphers validated', {
                 style: {
-                    background: '#14171D',
-                    color: '#22C55E',
-                    border: '1px solid #22C55E',
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: '12px',
+                  background: '#14171D',
+                  color: '#22C55E',
+                  border: '1px solid #22C55E',
+                  fontFamily: 'JetBrains Mono',
+                  fontSize: '12px',
                 },
-            });
-        }} className="px-3.5 py-1.5 bg-[#14171D] border border-[#212530] hover:border-[#2563EB] text-[#2563EB] rounded-[4px] text-xs font-mono flex items-center gap-1.5 cursor-pointer">
-          <RefreshCw className="w-3.5 h-3.5"/>
-          <span>RE-RUN SCAN</span>
-        </button>
+              });
+            }} 
+            className="px-3.5 py-1.5 bg-[#14171D] border border-[#212530] hover:border-[#2563EB] text-[#2563EB] rounded-[4px] text-xs font-mono flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5"/>
+            <span>RE-RUN SCAN</span>
+          </button>
+        </div>
       </header>
 
       {/* ─── Main Content ─── */}

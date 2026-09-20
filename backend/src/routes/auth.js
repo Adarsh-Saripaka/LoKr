@@ -17,11 +17,20 @@ const loginlimiter = ratelimit({
 
 router.get("/status", async (req, res) => {
   try {
-    const userCheck = await pool.query("SELECT id FROM users LIMIT 1");
+    const userCheck = await pool.query("SELECT id, created_at FROM users ORDER BY created_at ASC");
     const isSetup = userCheck.rowCount > 0;
     const session = getSession(req.cookies?.lokr_session);
 
-    res.json({ isSetup, isUnlocked: Boolean(session) });
+    const vaults = userCheck.rows.map((row, idx) => ({
+      id: row.id,
+      name: idx === 0 ? "Primary Device Vault" : `Encrypted Enclave #${idx + 1}`,
+      cipher: "ASCON-128a AEAD",
+      kdf: "Argon2id (256 MiB RAM, 4 Passes)",
+      createdAt: row.created_at,
+      isUnlocked: Boolean(session),
+    }));
+
+    res.json({ isSetup, isUnlocked: Boolean(session), vaults });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -138,6 +147,19 @@ router.post("/recover", async (req, res) => {
       });
     }
 
+    // 1. Generate a brand-new random 16-byte RK (do not reuse the old one).
+    const newRk = crypto.randomBytes(16);
+
+    // 2. Wrap the (already-recovered) DEK under this new RK, producing new wrapped_dek_via_rk / _iv.
+    const { encryptedPayload: newWrappedDekViaRk, iv: newWrappedDekViaRkIv } = encrypt(
+      dek.toString("base64"),
+      newRk
+    );
+
+    // 3. Call splitSecret on the new RK to get a new m0 and new shares.
+    const newRkBigInt = BigInt("0x" + newRk.toString("hex"));
+    const { m0: newM0, shares: newShares } = splitSecret(newRkBigInt, 2, 3);
+
     // Derive new keys from newMasterPassword
     const newSalt = crypto.randomBytes(16);
     const newKMaster = await deriveKey(newMasterPassword, newSalt);
@@ -152,9 +174,27 @@ router.post("/recover", async (req, res) => {
       newKek
     );
 
+    // 4. Include ALL of these updates in the SAME database UPDATE statement
     await pool.query(
-      "UPDATE users SET auth_verifier = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
-      [newAuthVerifier, newSalt, newWrappedDek, newWrappedDekIv, user.id]
+      `UPDATE users SET 
+        auth_verifier = $1, 
+        kdf_salt = $2, 
+        wrapped_dek = $3, 
+        wrapped_dek_iv = $4,
+        wrapped_dek_via_rk = $5,
+        wrapped_dek_via_rk_iv = $6,
+        rk_m0 = $7
+       WHERE id = $8`,
+      [
+        newAuthVerifier,
+        newSalt,
+        newWrappedDek,
+        newWrappedDekIv,
+        newWrappedDekViaRk,
+        newWrappedDekViaRkIv,
+        newM0,
+        user.id,
+      ]
     );
 
     const sessionId = createSession(user.id, dek, newKMac);
@@ -165,7 +205,12 @@ router.post("/recover", async (req, res) => {
       secure: false,
     });
 
-    res.json({ success: true, message: "Vault recovered and unlocked with new master password" });
+    // 5. Return the NEW shares in the /recover response with warning
+    res.json({
+      success: true,
+      message: "Vault recovered and unlocked with new master password. Your old recovery shares are now permanently invalid — securely store these new ones.",
+      shares: newShares,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -261,12 +306,39 @@ router.post("/change-password", requireAuth, async (req, res) => {
     const newKek = await deriveSubkey(newKMaster, "lokr:kek:v1");
     const newKMac = await deriveSubkey(newKMaster, "lokr:mac:v1");
 
-    // 4. Re-wrap DEK
+    // 4. Re-wrap DEK under new KEK
     const { encryptedPayload: newWrappedDek, iv: newWrappedDekIv } = encrypt(dekBase64, newKek);
 
+    // 5. Generate a brand-new random 16-byte RK and rotate recovery material
+    const newRk = crypto.randomBytes(16);
+    const { encryptedPayload: newWrappedDekViaRk, iv: newWrappedDekViaRkIv } = encrypt(
+      dekBase64,
+      newRk
+    );
+    const newRkBigInt = BigInt("0x" + newRk.toString("hex"));
+    const { m0: newM0, shares: newShares } = splitSecret(newRkBigInt, 2, 3);
+
+    // 6. Atomically update users table with new password AND new RK material
     await pool.query(
-      "UPDATE users SET auth_verifier = $1, kdf_salt = $2, wrapped_dek = $3, wrapped_dek_iv = $4 WHERE id = $5",
-      [newAuthVerifier, newSalt, newWrappedDek, newWrappedDekIv, req.user.id]
+      `UPDATE users SET 
+        auth_verifier = $1, 
+        kdf_salt = $2, 
+        wrapped_dek = $3, 
+        wrapped_dek_iv = $4,
+        wrapped_dek_via_rk = $5,
+        wrapped_dek_via_rk_iv = $6,
+        rk_m0 = $7
+       WHERE id = $8`,
+      [
+        newAuthVerifier,
+        newSalt,
+        newWrappedDek,
+        newWrappedDekIv,
+        newWrappedDekViaRk,
+        newWrappedDekViaRkIv,
+        newM0,
+        req.user.id,
+      ]
     );
 
     const session = getSession(req.cookies?.lokr_session);
@@ -274,7 +346,11 @@ router.post("/change-password", requireAuth, async (req, res) => {
       session.kMac = newKMac;
     }
 
-    res.json({ success: true, message: "Master password changed successfully" });
+    res.json({
+      success: true,
+      message: "Master password changed successfully. Your old recovery shares are now permanently invalid — securely store these new ones.",
+      shares: newShares,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

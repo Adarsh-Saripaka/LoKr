@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2, Lock, RefreshCw, Layers, } from 'lucide-react';
-import { VAULT_PARTITIONS, VAULT_CATEGORIES } from '../services/mockVaultService';
+import { VAULT_PARTITIONS, VAULT_CATEGORIES } from '../constants/vaultConstants';
 import { generatePassword, generateSeedPhrase, generateHexKey } from '../services/webCryptoService';
 import { EntropyMeter } from './EntropyMeter';
 export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaultPartition = 'personal', defaultCategory = 'logins', }) => {

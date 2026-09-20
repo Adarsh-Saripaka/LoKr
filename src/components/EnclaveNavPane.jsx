@@ -1,7 +1,9 @@
 import React from 'react';
-import { Shield, Server, KeyRound, Lock, Grid, Globe, Cpu, Terminal, Coins, FileText, UserCheck, Star, Activity, Sliders, LogOut, RefreshCw, Plus, ChevronDown, } from 'lucide-react';
-import { VAULT_PARTITIONS, VAULT_CATEGORIES } from '../services/mockVaultService';
+import { useNavigate } from 'react-router';
+import { Shield, Server, KeyRound, Lock, Grid, Globe, Cpu, Terminal, Coins, FileText, UserCheck, Star, Activity, Sliders, LogOut, RefreshCw, Plus, ChevronDown, Home } from 'lucide-react';
+import { VAULT_PARTITIONS, VAULT_CATEGORIES } from '../constants/vaultConstants';
 export const EnclaveNavPane = ({ activePartition, onSelectPartition, activeCategory, onSelectCategory, filterFavorites, onToggleFavorites, onOpenAudit, onOpenGenerator, onOpenSettings, onLockVault, onNewCipher, auditScore = 96, className = '', }) => {
+    const navigate = useNavigate();
     const [partitionMenuOpen, setPartitionMenuOpen] = React.useState(false);
     const partitionIcons = {
         Shield: <Shield className="w-4 h-4 text-[#2563EB]"/>,
@@ -24,9 +26,13 @@ export const EnclaveNavPane = ({ activePartition, onSelectPartition, activeCateg
       <div className="p-4 border-b border-[#212530] space-y-3">
         {/* Brand Header */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+          <div 
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity"
+            title="Go to Home / Landing Page"
+          >
             <div className="w-7 h-7 rounded-[4px] bg-[#14171D] border border-[#212530] flex items-center justify-center">
-              <span className="font-mono font-bold text-xs text-white">lK</span>
+              <span className="font-mono font-bold text-xs text-[#2563EB]">lK</span>
             </div>
             <span className="type-headline-sm font-semibold tracking-tight text-white">Lokr Vault</span>
           </div>
