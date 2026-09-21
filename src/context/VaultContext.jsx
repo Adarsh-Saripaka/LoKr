@@ -177,9 +177,18 @@ export function VaultProvider({ children }) {
   const lockVault = useCallback(async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST" });
+    } catch (err) {
+      console.error("Logout error:", err);
     } finally {
       setIsLocked(true);
       setCiphers([]);
+      setVaults((prev) => prev.map((v) => ({ ...v, isUnlocked: false, isActive: false })));
+      try {
+        const res = await apiRequest("/api/auth/status", { method: "GET" });
+        setIsSetup(res.isSetup);
+        setIsLocked(!res.isUnlocked);
+        setVaults(res.vaults || []);
+      } catch (_) {}
     }
   }, []);
 
@@ -189,6 +198,13 @@ export function VaultProvider({ children }) {
     } catch (_) {}
     setIsLocked(true);
     setCiphers([]);
+    setVaults((prev) => prev.map((v) => ({ ...v, isUnlocked: false, isActive: false })));
+    try {
+      const res = await apiRequest("/api/auth/status", { method: "GET" });
+      setIsSetup(res.isSetup);
+      setIsLocked(!res.isUnlocked);
+      setVaults(res.vaults || []);
+    } catch (_) {}
   }, []);
 
   const addCipher = useCallback(async (cipherData) => {

@@ -1,13 +1,16 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { KeyRound, Star, FolderTree, Dices, Settings, Lock, Shield, WifiOff, } from 'lucide-react';
-import { lock as authLock } from '../services/mockAuthService';
+import { useVault } from '../context/VaultContext';
+
 export const Sidebar = ({ onLockVault, className = '' }) => {
     const navigate = useNavigate();
+    const { lockVault } = useVault();
     const handleManualLock = async () => {
-        authLock();
         if (onLockVault) {
             await onLockVault();
+        } else if (lockVault) {
+            await lockVault();
         }
         navigate('/');
     };

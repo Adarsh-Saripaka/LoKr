@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Lock, Plus, KeyRound, RefreshCw, Shield,
@@ -11,8 +11,12 @@ import toast from 'react-hot-toast';
 
 export const LandingPage = () => {
   const navigate = useNavigate();
-  const { isSetup, isLocked, vaults, unlockVault, loading } = useVault();
-  const isUnlocked = isSetup && !isLocked;
+  const { isSetup, isLocked, vaults, unlockVault, loading, checkStatus } = useVault();
+  const isUnlocked = Boolean(isSetup && !isLocked);
+
+  useEffect(() => {
+    checkStatus?.();
+  }, [checkStatus]);
 
   // Password checker state
   const [demoSecret, setDemoSecret] = useState('MyVault@2025!');
@@ -51,7 +55,8 @@ export const LandingPage = () => {
     entropy.bits >= 50 ? 'Decent 👍' : 'Too Weak ⚠️';
 
   const handleOpenVaultCard = (vault) => {
-    if (vault?.isUnlocked) {
+    const isThisVaultUnlocked = Boolean(!isLocked && vault?.isUnlocked);
+    if (isThisVaultUnlocked) {
       navigate('/vault');
       return;
     }
@@ -105,7 +110,10 @@ export const LandingPage = () => {
 
   // Build list of display vaults
   const displayVaults = (vaults && vaults.length > 0)
-    ? vaults
+    ? vaults.map((v) => ({
+        ...v,
+        isUnlocked: Boolean(!isLocked && v.isUnlocked),
+      }))
     : isSetup
       ? [{
           id: 'primary-local-vault',
