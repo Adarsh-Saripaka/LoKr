@@ -107,10 +107,10 @@ export function VaultProvider({ children }) {
     checkStatus();
   }, [checkStatus]);
 
-  const unlockVault = useCallback(async (masterPassword) => {
+  const unlockVault = useCallback(async (masterPassword, vaultId) => {
     const res = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: { masterPassword },
+      body: { masterPassword, vaultId },
     });
     if (res.success) {
       setIsLocked(false);
@@ -129,11 +129,12 @@ export function VaultProvider({ children }) {
     if (res.success) {
       setIsSetup(true);
       setIsLocked(false);
+      await checkStatus();
       await refreshVault();
-      return { success: true, shares: res.shares };
+      return { success: true, shares: res.shares, vaultId: res.vaultId };
     }
     return { success: false, error: res.error };
-  }, [refreshVault]);
+  }, [checkStatus, refreshVault]);
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
     const res = await apiRequest("/api/auth/change-password", {
@@ -143,19 +144,20 @@ export function VaultProvider({ children }) {
     return res;
   }, []);
 
-  const recoverVault = useCallback(async (shares, newMasterPassword) => {
+  const recoverVault = useCallback(async (shares, newMasterPassword, vaultId) => {
     const res = await apiRequest("/api/auth/recover", {
       method: "POST",
-      body: { shares, newMasterPassword },
+      body: { shares, newMasterPassword, vaultId },
     });
     if (res.success) {
       setIsSetup(true);
       setIsLocked(false);
+      await checkStatus();
       await refreshVault();
       return res;
     }
     return { success: false, error: res.error };
-  }, [refreshVault]);
+  }, [checkStatus, refreshVault]);
 
   const exportVault = useCallback(async () => {
     return await apiRequest("/api/vault/export", { method: "GET" });

@@ -20,6 +20,7 @@ router.get("/status", async (req, res) => {
     const userCheck = await pool.query("SELECT id, created_at FROM users ORDER BY created_at ASC");
     const isSetup = userCheck.rowCount > 0;
     const session = getSession(req.cookies?.lokr_session);
+    const activeUserId = session ? session.userId : null;
 
     const vaults = userCheck.rows.map((row, idx) => ({
       id: row.id,
@@ -27,10 +28,11 @@ router.get("/status", async (req, res) => {
       cipher: "ASCON-128a AEAD",
       kdf: "Argon2id (256 MiB RAM, 4 Passes)",
       createdAt: row.created_at,
-      isUnlocked: Boolean(session),
+      isUnlocked: Boolean(session && activeUserId === row.id),
+      isActive: Boolean(session && activeUserId === row.id),
     }));
 
-    res.json({ isSetup, isUnlocked: Boolean(session), vaults });
+    res.json({ isSetup, isUnlocked: Boolean(session), vaults, activeVaultId: activeUserId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -43,11 +45,6 @@ router.post("/setup", async (req, res) => {
   }
 
   try {
-    const userCheck = await pool.query("SELECT id FROM users LIMIT 1");
-    if (userCheck.rowCount > 0) {
-      return res.status(400).json({ error: "Vault is already initialized" });
-    }
-
     const salt = crypto.randomBytes(16);
     
     // 1. Derive K_master
@@ -102,6 +99,7 @@ router.post("/setup", async (req, res) => {
     res.json({
       success: true,
       message: "Vault initialized and unlocked",
+      vaultId: userId,
       shares,
     });
   } catch (err) {
@@ -110,7 +108,7 @@ router.post("/setup", async (req, res) => {
 });
 
 router.post("/recover", async (req, res) => {
-  const { shares, newMasterPassword } = req.body;
+  const { shares, newMasterPassword, vaultId } = req.body;
   if (!Array.isArray(shares) || shares.length < 2) {
     return res.status(400).json({ error: "At least 2 recovery shares are required" });
   }
@@ -119,14 +117,25 @@ router.post("/recover", async (req, res) => {
   }
 
   try {
-    const userRes = await pool.query(
-      "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users LIMIT 1"
-    );
-    if (userRes.rowCount === 0) {
-      return res.status(400).json({ error: "Vault not set up yet" });
+    let user;
+    if (vaultId) {
+      const userRes = await pool.query(
+        "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users WHERE id = $1",
+        [vaultId]
+      );
+      if (userRes.rowCount === 0) {
+        return res.status(404).json({ error: "Selected vault not found" });
+      }
+      user = userRes.rows[0];
+    } else {
+      const usersRes = await pool.query(
+        "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users ORDER BY created_at ASC"
+      );
+      if (usersRes.rowCount === 0) {
+        return res.status(400).json({ error: "No vaults found on this device" });
+      }
+      user = usersRes.rows[0];
     }
-
-    const user = userRes.rows[0];
     if (!user.rk_m0 || !user.wrapped_dek_via_rk || !user.wrapped_dek_via_rk_iv) {
       return res.status(400).json({ error: "Recovery key metadata not found for this vault" });
     }
@@ -217,19 +226,46 @@ router.post("/recover", async (req, res) => {
 });
 
 router.post("/login", loginlimiter, async (req, res) => {
-  const { masterPassword } = req.body;
+  const { masterPassword, vaultId } = req.body;
   if (!masterPassword) {
     return res.status(400).json({ error: "Master password required" });
   }
 
   try {
-    const userRes = await pool.query("SELECT id, auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users LIMIT 1");
-    if (userRes.rowCount === 0) {
-      return res.status(400).json({ error: "Vault not set up yet" });
+    let user;
+    if (vaultId) {
+      const userRes = await pool.query(
+        "SELECT id, auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users WHERE id = $1",
+        [vaultId]
+      );
+      if (userRes.rowCount === 0) {
+        return res.status(404).json({ error: "Selected vault not found" });
+      }
+      user = userRes.rows[0];
+    } else {
+      const usersRes = await pool.query(
+        "SELECT id, auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv FROM users ORDER BY created_at ASC"
+      );
+      if (usersRes.rowCount === 0) {
+        return res.status(400).json({ error: "No vaults found on this device" });
+      }
+
+      // Check all vaults to see if password matches any of them
+      for (const u of usersRes.rows) {
+        const kMaster = await deriveKey(masterPassword, u.kdf_salt);
+        const kAuth = await deriveSubkey(kMaster, "lokr:auth:v1");
+        const storedVerifier = Buffer.from(u.auth_verifier, "hex");
+        if (kAuth.length === storedVerifier.length && crypto.timingSafeEqual(kAuth, storedVerifier)) {
+          user = u;
+          break;
+        }
+      }
+
+      if (!user) {
+        return res.status(401).json({ error: "Invalid master password" });
+      }
     }
 
-    const user = userRes.rows[0];
-    
     // 1. Derive K_master
     const kMaster = await deriveKey(masterPassword, user.kdf_salt);
     
@@ -259,7 +295,7 @@ router.post("/login", loginlimiter, async (req, res) => {
       secure: false,
     });
 
-    res.json({ success: true, message: "Vault unlocked" });
+    res.json({ success: true, message: "Vault unlocked", vaultId: user.id });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

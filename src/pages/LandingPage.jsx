@@ -51,7 +51,7 @@ export const LandingPage = () => {
     entropy.bits >= 50 ? 'Decent 👍' : 'Too Weak ⚠️';
 
   const handleOpenVaultCard = (vault) => {
-    if (isUnlocked) {
+    if (vault?.isUnlocked) {
       navigate('/vault');
       return;
     }
@@ -71,9 +71,9 @@ export const LandingPage = () => {
     setIsModalUnlocking(true);
     setModalError('');
     try {
-      const success = await unlockVault(modalPassphrase);
+      const success = await unlockVault(modalPassphrase, selectedVault?.id);
       if (success) {
-        toast.success('Vault unlocked successfully!', {
+        toast.success(`Vault unlocked: ${selectedVault?.name || 'Primary Device Vault'}`, {
           style: {
             background: '#14171D',
             color: '#22C55E',
@@ -218,7 +218,7 @@ export const LandingPage = () => {
           {displayVaults.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {displayVaults.map((vault, idx) => {
-                const vaultUnlocked = isUnlocked || vault.isUnlocked;
+                const vaultUnlocked = Boolean(vault.isUnlocked);
                 return (
                   <div
                     key={vault.id || idx}
