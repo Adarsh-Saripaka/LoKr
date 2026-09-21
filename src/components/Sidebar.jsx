@@ -4,9 +4,12 @@ import { KeyRound, Star, FolderTree, Dices, Settings, Lock, Shield, WifiOff, } f
 import { lock as authLock } from '../services/mockAuthService';
 export const Sidebar = ({ onLockVault, className = '' }) => {
     const navigate = useNavigate();
-    const handleManualLock = () => {
+    const handleManualLock = async () => {
         authLock();
-        onLockVault();
+        if (onLockVault) {
+            await onLockVault();
+        }
+        navigate('/');
     };
     const navItems = [
         { to: '/vault', label: 'All Vault Items', icon: KeyRound, end: true },

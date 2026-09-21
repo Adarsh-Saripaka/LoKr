@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Lock, KeyRound, Shield, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Lock, KeyRound, Shield, ArrowRight, Home } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const AutoLockOverlay = ({ isLocked, onUnlock, onWebAuthnUnlock, }) => {
+    const navigate = useNavigate();
     const [passphrase, setPassphrase] = useState('');
     const [isVerifying, setIsVerifying] = useState(false);
     const [error, setError] = useState(false);
@@ -127,6 +129,15 @@ export const AutoLockOverlay = ({ isLocked, onUnlock, onWebAuthnUnlock, }) => {
                     >
                         <KeyRound className="w-4 h-4 text-[#2563EB]" />
                         <span>UNLOCK WITH HARDWARE ENCLAVE / FIDO2</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => navigate('/')}
+                        className="w-full py-2 bg-transparent hover:bg-[#08090B] border border-transparent hover:border-[#212530] text-[#8E95A5] hover:text-white text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                        <Home className="w-3.5 h-3.5 text-[#8E95A5]" />
+                        <span>RETURN TO HOME SCREEN</span>
                     </button>
 
                     <div className="flex items-center justify-center gap-2 text-[10px] font-mono text-[#8E95A5]">

@@ -8,5 +8,11 @@ export const DashboardPage = () => {
     const [activePartition, setActivePartition] = useState('personal');
     const [activeCategory, setActiveCategory] = useState('all');
     const [filterFavorites, setFilterFavorites] = useState(false);
-    return (<VaultMasterGrid ciphers={ciphers} activePartition={activePartition} onSelectPartition={setActivePartition} activeCategory={activeCategory} onSelectCategory={setActiveCategory} filterFavorites={filterFavorites} onToggleFavorites={() => setFilterFavorites(!filterFavorites)} onAddCipher={addCipher} onUpdateCipher={updateCipher} onDeleteCipher={deleteCipher} onToggleFavorite={toggleFavorite} onLockVault={lockVault} isLocked={isLocked} onUnlock={unlockVault} onOpenAuditPage={() => navigate('/audit')} onOpenSettingsPage={() => navigate('/settings')} auditScore={auditSummary.overallScore}/>);
+
+    const handleLockVault = async () => {
+        await lockVault();
+        navigate('/');
+    };
+
+    return (<VaultMasterGrid ciphers={ciphers} activePartition={activePartition} onSelectPartition={setActivePartition} activeCategory={activeCategory} onSelectCategory={setActiveCategory} filterFavorites={filterFavorites} onToggleFavorites={() => setFilterFavorites(!filterFavorites)} onAddCipher={addCipher} onUpdateCipher={updateCipher} onDeleteCipher={deleteCipher} onToggleFavorite={toggleFavorite} onLockVault={handleLockVault} isLocked={isLocked} onUnlock={unlockVault} onOpenAuditPage={() => navigate('/audit')} onOpenSettingsPage={() => navigate('/settings')} auditScore={auditSummary.overallScore}/>);
 };
