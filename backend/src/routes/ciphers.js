@@ -10,9 +10,8 @@ router.use(requireAuth);
 router.get("/", async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, site_name, site_url, username, email, category,
-              is_favorite, strength_score, encrypted_payload, encryption_iv,
-              created_at, updated_at
+      `SELECT id, category, is_favorite, strength_score,
+              encrypted_payload, encryption_iv, created_at, updated_at
        FROM credentials
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -24,10 +23,6 @@ router.get("/", async (req, res) => {
 
       return {
         id: row.id,
-        name: row.site_name,
-        domain: row.site_url || "",
-        username: row.username || "",
-        email: row.email || "",
         categoryId: row.category || "logins",
         isFavorite: row.is_favorite,
         securityScore: row.strength_score || 0,
@@ -52,6 +47,10 @@ router.post("/", async (req, res) => {
 
   try {
     const sensitivePayload = {
+      name: cipher.name,
+      domain: cipher.domain || "",
+      username: cipher.username || "",
+      email: cipher.email || "",
       password: cipher.password || "",
       notes: cipher.notes || "",
       totpSecret: cipher.totpSecret || null,
@@ -67,16 +66,12 @@ router.post("/", async (req, res) => {
 
     const result = await pool.query(
       `INSERT INTO credentials (
-        user_id, site_name, site_url, username, email, category,
-        is_favorite, strength_score, encrypted_payload, encryption_iv
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        user_id, category, is_favorite, strength_score,
+        encrypted_payload, encryption_iv
+      ) VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id, created_at, updated_at`,
       [
         req.user.id,
-        cipher.name,
-        cipher.domain || null,
-        cipher.username || null,
-        cipher.email || null,
         cipher.categoryId || "logins",
         Boolean(cipher.isFavorite),
         cipher.securityScore || 0,
@@ -103,6 +98,10 @@ router.put("/:id", async (req, res) => {
 
   try {
     const sensitivePayload = {
+      name: cipher.name,
+      domain: cipher.domain || "",
+      username: cipher.username || "",
+      email: cipher.email || "",
       password: cipher.password || "",
       notes: cipher.notes || "",
       totpSecret: cipher.totpSecret || null,
@@ -118,16 +117,11 @@ router.put("/:id", async (req, res) => {
 
     const result = await pool.query(
       `UPDATE credentials
-       SET site_name = $1, site_url = $2, username = $3, email = $4,
-           category = $5, is_favorite = $6, strength_score = $7,
-           encrypted_payload = $8, encryption_iv = $9, updated_at = now()
-       WHERE id = $10 AND user_id = $11
+       SET category = $1, is_favorite = $2, strength_score = $3,
+           encrypted_payload = $4, encryption_iv = $5, updated_at = now()
+       WHERE id = $6 AND user_id = $7
        RETURNING id, updated_at`,
       [
-        cipher.name,
-        cipher.domain || null,
-        cipher.username || null,
-        cipher.email || null,
         cipher.categoryId || "logins",
         Boolean(cipher.isFavorite),
         cipher.securityScore || 0,

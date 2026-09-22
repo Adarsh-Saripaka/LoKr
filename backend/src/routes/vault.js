@@ -32,9 +32,8 @@ router.get("/export", async (req, res) => {
     }
 
     const credRes = await pool.query(
-      `SELECT site_name, site_url, username, email, category,
-              is_favorite, strength_score, encrypted_payload, encryption_iv,
-              created_at, updated_at
+      `SELECT category, is_favorite, strength_score, encrypted_payload,
+              encryption_iv, created_at, updated_at
        FROM credentials
        WHERE user_id = $1
        ORDER BY created_at ASC`,
@@ -107,16 +106,11 @@ router.post("/import", async (req, res) => {
         for (const cred of bundle.credentials) {
           await client.query(
             `INSERT INTO credentials (
-              user_id, site_name, site_url, username, email, category,
-              is_favorite, strength_score, encrypted_payload, encryption_iv,
-              created_at, updated_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+              user_id, category, is_favorite, strength_score,
+              encrypted_payload, encryption_iv, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
               req.user.id,
-              cred.site_name,
-              cred.site_url || null,
-              cred.username || null,
-              cred.email || null,
               cred.category || "logins",
               Boolean(cred.is_favorite),
               cred.strength_score || 0,

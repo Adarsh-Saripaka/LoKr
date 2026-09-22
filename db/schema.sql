@@ -15,10 +15,6 @@ CREATE TABLE users (
 CREATE TABLE credentials (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    site_name TEXT NOT NULL,
-    site_url TEXT,
-    username TEXT,
-    email TEXT,
     category TEXT,
     is_favorite BOOLEAN NOT NULL DEFAULT false,
     strength_score SMALLINT,
