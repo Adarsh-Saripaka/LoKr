@@ -118,39 +118,40 @@ router.post("/recover", async (req, res) => {
 
   try {
     let user;
-    if (vaultId) {
-      const userRes = await pool.query(
-        "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users WHERE id = $1",
-        [vaultId]
-      );
-      if (userRes.rowCount === 0) {
-        return res.status(404).json({ error: "Selected vault not found" });
-      }
-      user = userRes.rows[0];
-    } else {
-      const usersRes = await pool.query(
-        "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users ORDER BY created_at ASC"
-      );
-      if (usersRes.rowCount === 0) {
-        return res.status(400).json({ error: "No vaults found on this device" });
-      }
-      user = usersRes.rows[0];
-    }
-    if (!user.rk_m0 || !user.wrapped_dek_via_rk || !user.wrapped_dek_via_rk_iv) {
-      return res.status(400).json({ error: "Recovery key metadata not found for this vault" });
-    }
-
     let dek;
-    try {
-      const recoveredRkBigInt = combineShares(shares, user.rk_m0, 2);
-      const rkBuffer = bigIntTo16ByteBuffer(recoveredRkBigInt);
 
-      const dekBase64 = decrypt(user.wrapped_dek_via_rk, user.wrapped_dek_via_rk_iv, rkBuffer);
-      dek = Buffer.from(dekBase64, "base64");
-      if (dek.length !== 16) {
-        throw new Error("Invalid recovered DEK length");
+    const candidates = vaultId
+      ? (await pool.query(
+          "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users WHERE id = $1",
+          [vaultId]
+        )).rows
+      : (await pool.query(
+          "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users ORDER BY created_at DESC"
+        )).rows;
+
+    if (candidates.length === 0) {
+      return res.status(400).json({ error: "No vaults found on this device" });
+    }
+
+    for (const candidate of candidates) {
+      if (!candidate.rk_m0 || !candidate.wrapped_dek_via_rk || !candidate.wrapped_dek_via_rk_iv) continue;
+      try {
+        const recoveredRkBigInt = combineShares(shares, candidate.rk_m0, 2);
+        const rkBuffer = bigIntTo16ByteBuffer(recoveredRkBigInt);
+
+        const dekBase64 = decrypt(candidate.wrapped_dek_via_rk, candidate.wrapped_dek_via_rk_iv, rkBuffer);
+        const candidateDek = Buffer.from(dekBase64, "base64");
+        if (candidateDek.length === 16) {
+          user = candidate;
+          dek = candidateDek;
+          break;
+        }
+      } catch (recErr) {
+        // Try next vault
       }
-    } catch (recErr) {
+    }
+
+    if (!user || !dek) {
       return res.status(400).json({
         error: "Recovery failed — shares may be invalid or insufficient.",
       });

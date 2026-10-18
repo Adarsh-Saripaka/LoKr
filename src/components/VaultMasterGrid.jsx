@@ -17,18 +17,18 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
     const [mobileView, setMobileView] = useState('feed');
     // Filter ciphers by active partition, category, favorites, and search
     const filteredCiphers = ciphers.filter(item => {
-        if (item.partitionId !== activePartition)
+        if (item.partitionId && item.partitionId !== activePartition)
             return false;
-        if (activeCategory !== 'all' && item.categoryId !== activeCategory)
+        if (activeCategory !== 'all' && item.categoryId && item.categoryId !== activeCategory)
             return false;
         if (filterFavorites && !item.isFavorite)
             return false;
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase().trim();
-            const matchesName = item.name.toLowerCase().includes(q);
-            const matchesDomain = item.domain.toLowerCase().includes(q);
-            const matchesUser = item.username.toLowerCase().includes(q);
-            const matchesEmail = item.email.toLowerCase().includes(q);
+            const matchesName = item.name ? item.name.toLowerCase().includes(q) : false;
+            const matchesDomain = item.domain ? item.domain.toLowerCase().includes(q) : false;
+            const matchesUser = item.username ? item.username.toLowerCase().includes(q) : false;
+            const matchesEmail = item.email ? item.email.toLowerCase().includes(q) : false;
             const matchesTags = item.tags?.some(t => t.toLowerCase().includes(q));
             return matchesName || matchesDomain || matchesUser || matchesEmail || matchesTags;
         }
@@ -47,26 +47,38 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
         setEditingCipher(cipher);
         setIsEditModalOpen(true);
     };
-    const handleSaveCipher = (data) => {
-        if (editingCipher) {
-            onUpdateCipher(editingCipher.id, data);
-            toast.success('Cipher updated & re-encrypted', {
+    const handleSaveCipher = async (data) => {
+        try {
+            if (editingCipher) {
+                await onUpdateCipher(editingCipher.id, data);
+                toast.success('Cipher updated & re-encrypted', {
+                    style: {
+                        background: '#14171D',
+                        color: '#22C55E',
+                        border: '1px solid #22C55E',
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: '12px',
+                    },
+                });
+            }
+            else {
+                await onAddCipher(data);
+                toast.success('New cipher sealed into enclave', {
+                    style: {
+                        background: '#14171D',
+                        color: '#22C55E',
+                        border: '1px solid #22C55E',
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: '12px',
+                    },
+                });
+            }
+        } catch (err) {
+            toast.error(err.message || 'Failed to save cipher', {
                 style: {
                     background: '#14171D',
-                    color: '#22C55E',
-                    border: '1px solid #22C55E',
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: '12px',
-                },
-            });
-        }
-        else {
-            onAddCipher(data);
-            toast.success('New cipher sealed into enclave', {
-                style: {
-                    background: '#14171D',
-                    color: '#22C55E',
-                    border: '1px solid #22C55E',
+                    color: '#EF4444',
+                    border: '1px solid #EF4444',
                     fontFamily: 'JetBrains Mono',
                     fontSize: '12px',
                 },

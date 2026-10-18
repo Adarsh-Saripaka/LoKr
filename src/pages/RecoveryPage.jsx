@@ -28,9 +28,10 @@ export const RecoveryPage = () => {
       try {
         const text = event.target?.result;
         const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length >= 2) {
-          setSharesJsonText(JSON.stringify(parsed, null, 2));
-          toast.success(`Loaded ${parsed.length} recovery shares from file`);
+        const sharesArray = Array.isArray(parsed) ? parsed : (parsed.shares || []);
+        if (sharesArray.length >= 2) {
+          setSharesJsonText(JSON.stringify(sharesArray, null, 2));
+          toast.success(`Loaded ${sharesArray.length} recovery shares from file`);
         } else {
           toast.error('Invalid recovery file: at least 2 shares required');
         }
@@ -51,12 +52,13 @@ export const RecoveryPage = () => {
 
     let parsedShares;
     try {
-      parsedShares = JSON.parse(sharesJsonText);
+      const parsed = JSON.parse(sharesJsonText);
+      parsedShares = Array.isArray(parsed) ? parsed : (parsed.shares || []);
       if (!Array.isArray(parsedShares) || parsedShares.length < 2) {
         throw new Error('At least 2 shares required');
       }
     } catch (err) {
-      toast.error('Invalid shares JSON format. Must be an array of at least 2 shares.');
+      toast.error('Invalid shares format. Must contain an array of at least 2 shares.');
       return;
     }
 
