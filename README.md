@@ -37,7 +37,7 @@ loKr solves this by removing the cloud entirely. Credentials are encrypted and s
 - Wants full control over personal data and distrusts cloud-based storage of sensitive information.
 - Manages a moderate number of accounts (20–100 credentials) and values simplicity over multi-device sync.
 **Persona 2: The Security-Aware Professional**
-- A developer, IT professional, or student who understands encryption and wants a tool that reflects strong security practices (AES-256, Argon2/bcrypt).
+- A developer, IT professional, or student who understands modern cryptography and wants a tool that reflects next-generation security standards (Argon2id, BLAKE3, ASCON-128a AEAD).
 - May want to inspect, audit, or extend the codebase since it is offline and self-contained.
 **Persona 3: The Offline/Air-Gapped User**
 - Works in environments with limited or restricted internet access (e.g., secure facilities, travel, personal offline machines).
@@ -78,15 +78,18 @@ Each stored item includes:
 - Notes
 - Created Date
 - Last Modified Date
-### Security
-- Local encryption (AES-256 planned)
-- Master password hashing (Argon2/bcrypt)
-- **Cryptographic Health & Vulnerability Audit**: Real-time engine that detects weak, reused, or missing 2FA credentials.
+### Security & Cryptography
+- **Vault Authenticated Encryption:** ASCON-128a (NIST SP 800-232 AEAD standard) for high-performance, lightweight encryption with tamper resistance.
+- **Master Password KDF:** Memory-hard Argon2id key derivation (256 MiB RAM, 4 passes, 2 parallelism lanes) deriving a 32-byte root key ($K_{master}$).
+- **Domain-Separated Subkey Derivation:** BLAKE3 keyed mode with distinct context strings (`lokr:kek:v1`, `lokr:auth:v1`, `lokr:mac:v1`) enforcing strict cryptographic isolation.
+- **Zero-Knowledge Authentication:** Server stores only a 16-byte authentication verifier ($K_{auth}$); master passwords and $K_{master}$ are never stored or logged.
+- **Emergency Vault Recovery:** Asmuth-Bloom Threshold Secret Sharing ($k$-of-$n$ scheme using the Chinese Remainder Theorem) with keyed BLAKE3 MAC verification over exported bundles.
+- **Cryptographic Health & Vulnerability Audit:** Real-time engine that detects weak, reused, or missing 2FA credentials.
 - Show/Hide password toggle
 - Copy password to clipboard
 - Auto-lock on inactivity
 - Optional clipboard auto-clear
-- Secure deletion (planned for a future version)
+- Secure deletion
 ### Password Generator
 - Adjustable password length
 - Toggle uppercase, lowercase, numbers, symbols
@@ -100,6 +103,7 @@ Each stored item includes:
 ### Backup & Restore
 - Export encrypted vault
 - Import encrypted vault
+- Split & reconstruct emergency recovery shares
 ### Settings
 - Dark mode
 - Auto-lock timer configuration
@@ -121,7 +125,7 @@ To keep the initial scope focused and fully offline, the following are **out of 
  
 ## 6. Success Metrics
  
-- **Security correctness:** All stored credentials are encrypted at rest (AES-256) and the master password is never stored in plaintext (hashed via Argon2/bcrypt).
+- **Security correctness:** All stored credentials and DEKs are encrypted at rest using ASCON-128a (NIST SP 800-232 AEAD). The master password derives $K_{master}$ via memory-hard Argon2id (256 MiB, 4 passes) and is never persisted to disk.
 - **Zero network calls:** The application makes no external network requests during normal operation, verifiable via network monitoring.
 - **Core functionality coverage:** Users can successfully create a vault, add/edit/delete/search credentials, and generate strong passwords without errors.
 - **Auto-lock reliability:** Vault locks automatically after a configurable inactivity period, 100% of the time in testing.
@@ -134,13 +138,13 @@ To keep the initial scope focused and fully offline, the following are **out of 
  
 ### Assumptions
 - Users operate on a single device and do not require multi-device synchronization for this version.
-- Users are responsible for remembering their master password; there is no password recovery mechanism (by design, since there is no server).
-- The target environment has Node.js/Docker (Option 3) or an Electron-compatible OS (Option 5) available for running the application.
+- Users are responsible for safeguarding their master password and/or emergency Asmuth-Bloom recovery shares.
+- The target environment has Node.js and Docker Desktop available for running the containerized application.
 ### Constraints
 - **No cloud/server dependency:** All features must function without internet access.
 - **No external APIs:** The application cannot rely on third-party services for core functionality.
-- **Platform decision pending:** Final architecture (local web app via Option 3 vs. Electron desktop app via Option 5) is still under evaluation. Option 3 is currently recommended for meeting course/assignment requirements; Option 5 is considered the preferred long-term product architecture.
-- **Data recovery limitation:** Since there is no server-side backup, losing the master password or local vault file without an exported backup results in permanent data loss.
+- **Platform architecture:** Full-stack local web application orchestrating React (frontend), Express (backend), and PostgreSQL (database) in isolated Docker containers.
+- **Data recovery limitation:** Recovery requires either the master password or a threshold subset ($k$-of-$n$) of the distributed Asmuth-Bloom recovery shares.
 - **Scope limitation:** Features such as cloud sync, mobile apps, browser extensions, and credential sharing are explicitly out of scope for this version.
 - **Timeline:** Development must accommodate the full set of assignment deliverables (Vision Document, user stories, wireframes, architecture diagram, GitHub repo with branching strategy, Docker setup, documentation, and demo screenshots).
 ---
@@ -157,57 +161,100 @@ main deploys continuously — no separate develop/release branches
 
 Example branches: main (stable) and feature/vault-dashboard (the one we actually created together)
  
- ## 9. Quick Start – Local Development
+## 9. Quick Start – Local Development
 
 To run the loKr application locally, follow these steps:
 
-1. **Install Docker Desktop:**
-   - Download and install [Docker Desktop](https://www.docker.com/products/docker-desktop) for your operating system.
-   - Ensure Docker Desktop is running on your machine.
+1. **Install and Run Docker Desktop:**
+   - Download and install [Docker Desktop](https://www.docker.com/products/docker-desktop) for Windows/macOS/Linux.
+   - Ensure Docker Desktop is active and running.
 
-2. **Clone the Repository:**
+2. **Environment Configuration:**
+   Copy the example environment file to `.env`:
    ```bash
-   git clone https://github.com/dakshesh-sethi/Offline-first-Password-Manager.git
-   cd Offline-first-Password-Manager
+   cp .env.docker.example .env
+   # Or in PowerShell:
+   Copy-Item .env.docker.example .env
    ```
 
-3. **Start the Application:**
-   Run the following command in the root of the project to build and start the client and server containers:
+3. **Build & Start Container Services:**
+   Run the following command in the project root:
    ```bash
-   docker compose up
+   docker compose up --build
    ```
-   *(Alternatively, use `docker compose up -d` to run in detached mode).*
+   *(Add `-d` to run in detached background mode).*
 
 4. **Access the Application:**
-   - **Client Web UI:** `http://localhost:5173`
-   - **Server API:** `http://localhost:4000`
-
-*(Note: Add your screenshots of the running containers in Docker Desktop and the running app in your browser here as proof)*
-
----
-
-## 10. Local Development Tools
-
-The following tools are used to build and run this project locally:
-
-- **Docker & Docker Compose:** Used to containerize the client and server applications. This ensures a consistent development environment across different machines without needing to manually install Node.js or other dependencies on the host OS.
-- **Node.js (within Docker containers):** Powers the React-based client and Express server environments.
-- **Git:** Version control and source code management.
-
-*This document is a living reference and will be updated as architecture and feature decisions are finalized.*
+   - **Client Web UI:** `http://localhost:5173` (or `http://127.0.0.1:5173`)
+   - **Backend API:** `http://localhost:5000`
+   - **PostgreSQL Database:** `localhost:5432`
 
 ---
 
-## 11. Software Design
+## 10. Local Development Tools & Architecture
 
-**Architecture & Design Principles**
-loKr is built upon a **Layered Client-Server Architecture** (3-Tier) to ensure strict Separation of Concerns. By completely decoupling the React presentation layer from the Node.js/Express application layer and the PostgreSQL database, we eliminate the risk of the UI directly interacting with sensitive data storage. This modularity ensures high maintainability, allowing backend cryptography logic and frontend UI to evolve independently without breaking each other. Furthermore, the system strictly adheres to the Single Responsibility Principle, with dedicated modules for routing, session management, and cryptographic primitives.
+The following tools orchestrate the local environment:
 
-**Zero-Knowledge Cryptographic Model**
-At the core of loKr's design is a highly secure DEK/KEK (Data Encryption Key / Key Encryption Key) architecture. The system guarantees absolute data sovereignty by ensuring that the user's master password is never stored on the server—only a one-way Argon2 hash is kept. The master password derives a KEK, which then decrypts a randomly generated DEK used to encrypt the actual vault records via AES-256-GCM. This defense-in-depth approach ensures that even if the physical local database is entirely compromised or stolen, user secrets remain mathematically impossible to read.
+- **Docker & Docker Compose:** Containerizes the multi-tier architecture (`lokr-web`, `lokr-api`, and `lokr-db`), guaranteeing deterministic dependencies and complete air-gapped isolation from third-party networks.
+- **Node.js & Express (API container):** Serves authenticated REST endpoints, coordinates cryptographic workflows, and interfaces with PostgreSQL.
+- **React & Vite (Web container):** Fast, component-driven client interface with client-side cryptographic telemetry and password generation.
+- **PostgreSQL 16 Alpine:** Persistent, local relational store for authentication metadata, encrypted master bundles, partitions, and encrypted credentials.
 
-**UI/UX Design Strategy**
-The user interface was built utilizing a **Component-Driven** approach. We moved away from complex aesthetics to a refined, dark-mode-first "Blue/Dark" theme. This drastically reduces cognitive load by utilizing familiar, premium design patterns and gamifies security auditing through automated health scores, empowering users with immediate, highly legible feedback.
+---
+
+## 11. Software Design & Zero-Knowledge Security Model
+
+### Architecture & Design Principles
+loKr is built upon a **Layered 3-Tier Architecture** to maintain strict Separation of Concerns:
+- **Presentation Layer (React + Tailwind CSS):** Renders intuitive dark-mode dashboards, health audits, password generators, and recovery modals. Never handles or stores master keys directly.
+- **Application Layer (Node.js + Express):** Executes cryptographic primitives, validates session state, and implements strict rate-limiting.
+- **Data Layer (PostgreSQL 16):** Stores only nonces, salts, authentication verifiers ($K_{auth}$), and ASCON-128a encrypted blobs.
+
+### Zero-Knowledge Key Hierarchy (DEK / KEK)
+At the core of loKr is a defense-in-depth key hierarchy designed so the server never knows or logs plaintext passwords:
+1. **Master Password $\rightarrow K_{master}$:** The user's master passphrase undergoes **Argon2id** key derivation with a per-vault cryptographically random salt to yield a 32-byte raw root key ($K_{master}$).
+2. **Domain Separation via BLAKE3:** Instead of using $K_{master}$ directly, purpose-specific keys are derived using **BLAKE3 in keyed mode** with unique domain strings:
+   - `lokr:kek:v1` $\rightarrow$ 16-byte Key Encryption Key ($K_{KEK}$).
+   - `lokr:auth:v1` $\rightarrow$ 16-byte Authentication Verifier ($K_{auth}$) for zero-knowledge login checks.
+   - `lokr:mac:v1` $\rightarrow$ 32-byte MAC key ($K_{mac}$) for recovery bundle integrity verification.
+3. **Data Encryption Key (DEK):** Vault records are encrypted using a 16-byte DEK. The DEK itself is encrypted and wrapped by $K_{KEK}$ via **ASCON-128a AEAD**. Even if the database is physically dumped, data remains undecryptable without the master passphrase.
+
+---
+
+## 12. Cryptographic Algorithms & Primitives
+
+loKr implements state-of-the-art cryptographic algorithms recommended by modern standards bodies:
+
+| Component | Algorithm | Specification / Standard | Security Parameters & Details |
+| :--- | :--- | :--- | :--- |
+| **Key Derivation (KDF)** | **Argon2id** | RFC 9106 | 256 MiB RAM (`memoryCost: 262144`), 4 time passes, 2 parallelism lanes; 32-byte output. Immune to GPU/ASIC cracking and side-channel timing attacks. |
+| **Subkey Derivation** | **BLAKE3 Keyed KDF** | BLAKE3 Specification | Keyed tree hashing with context strings (`lokr:kek:v1`, `lokr:auth:v1`, `lokr:mac:v1`). Enforces strict cryptographic domain separation. |
+| **Payload Encryption (AEAD)** | **ASCON-128a** | NIST SP 800-232 Winner | 128-bit key, 128-bit nonce, 128-bit tag. Lightweight Authenticated Encryption with Associated Data replacing legacy AES-GCM. |
+| **Authentication Verifier** | **Zero-Knowledge $K_{auth}$** | BLAKE3 Keyed PRF | 16-byte verifier stored in DB; login checks match $K_{auth}$ without server ever knowing or seeing the master passphrase. |
+| **Threshold Secret Recovery** | **Asmuth-Bloom Scheme** | Chinese Remainder Theorem | ($k, n$) threshold secret sharing over pairwise coprime moduli $p, m_1 < m_2 < \dots < m_n$. Enables distributed offline emergency recovery shares. |
+| **Integrity & Authenticity** | **Keyed BLAKE3 MAC** | BLAKE3 MAC Mode | 256-bit MAC calculated over recovery exports to guarantee tamper-proof share verification. |
+
+### Why ASCON-128a?
+Selected as the winner of the **NIST Lightweight Cryptography Standardization process (NIST SP 800-232)**, ASCON-128a provides robust Authenticated Encryption with Associated Data (AEAD) designed for exceptional efficiency and side-channel resistance in modern software environments.
+
+### Why Argon2id?
+Argon2id combines Argon2d (data-dependent memory access for maximum GPU/ASIC resistance) and Argon2i (data-independent memory access for side-channel attack prevention). Operating with a 256 MiB memory footprint, it renders brute-force dictionary attacks mathematically infeasible.
+
+### Why BLAKE3?
+BLAKE3 is an ultra-high-speed cryptographic hash function and PRF based on a Merkle tree structure. Its built-in **Keyed Hash mode** allows native, cryptographically secure subkey derivation with zero risk of key-reuse collisions between different functional modules.
+
+---
+
+## 13. Technology Stack
+
+- **Frontend:** React 18, Vite, Tailwind CSS, Lucide React Icons, Geist & JetBrains Mono Typography.
+- **Backend:** Node.js, Express, `argon2` (native bindings), `js-ascon` (ASCON-128a implementation), `hash-wasm` (WebAssembly BLAKE3), `uuid`, `express-rate-limit`.
+- **Database:** PostgreSQL 16 Alpine, Dockerized persistent volumes.
+- **DevOps:** Docker Compose, Multi-stage Dockerfiles, Nginx Alpine reverse proxy.
+
+---
+
+## 14. Architecture Diagram & Wireframes
 
 ### Architecture Diagram
 - [View Architecture Diagram on Draw.io](https://app.diagrams.net/#G1IXhqwVNjdmnPdLvEtxfK3i7LVGD8m6Ly#%7B%22pageId%22%3A%22wLcSVWpx3zim8gF3E0U7%22%7D)
