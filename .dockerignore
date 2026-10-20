@@ -6,3 +6,5 @@ dist
 !.env.docker.example
 /testing/evidence
 *.log
+/node_modules
+backend/.env
