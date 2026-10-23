@@ -14,7 +14,7 @@ loKr is an offline-first password manager designed to securely store, retrieve, 
 The name *loKr* reflects the core idea of the product: a **lo**cked vau**lt**/lo**ck**er that stays under the user's own **k**eys — nothing leaves the device, nothing is trusted to a third party.
  
 loKr is being built as a software engineering project, with the target platform currently under evaluation between:
--  A full-stack local web application (React + TypeScript, Node.js + Express, SQLite/PostgreSQL, Docker) running entirely on `localhost`.
+- A full-stack local web application (React, Node.js, Express, and PostgreSQL) running entirely on `localhost`.
 
 ---
  
@@ -132,7 +132,7 @@ To keep the initial scope focused and fully offline, the following are **out of 
 - **Auto-lock reliability:** Vault locks automatically after a configurable inactivity period, 100% of the time in testing.
 - **Backup integrity:** Exported vaults can be re-imported without data loss or corruption.
 - **Usability:** A new user can set up a master password and add their first credential within a short, guided first-use flow.
-- **Academic deliverables:** All assignment artifacts (Vision Document, 25 GitHub User Stories, MoSCoW Prioritization, 6 Figma Wireframes, Draw.io Architecture Diagram, Docker setup, README, setup screenshots) are complete and demonstrable.
+- **Academic deliverables:** Project documentation, user stories, prioritization, wireframes, architecture diagram, and setup screenshots are complete and demonstrable.
 ---
  
 ## 7. Assumptions & Constraints
@@ -140,14 +140,14 @@ To keep the initial scope focused and fully offline, the following are **out of 
 ### Assumptions
 - Users operate on a single device and do not require multi-device synchronization for this version.
 - Users are responsible for safeguarding their master password and/or emergency Asmuth-Bloom recovery shares.
-- The target environment has Node.js and Docker Desktop available for running the containerized application.
+- The target environment has Node.js and PostgreSQL installed for running the application locally.
 ### Constraints
 - **No cloud/server dependency:** All features must function without internet access.
 - **No external APIs:** The application cannot rely on third-party services for core functionality.
-- **Platform architecture:** Full-stack local web application orchestrating React (frontend), Express (backend), and PostgreSQL (database) in isolated Docker containers.
+- **Platform architecture:** Full-stack local web application with a React frontend, Express backend, and local PostgreSQL database.
 - **Data recovery limitation:** Recovery requires either the master password or a threshold subset ($k$-of-$n$) of the distributed Asmuth-Bloom recovery shares.
 - **Scope limitation:** Features such as cloud sync, mobile apps, browser extensions, and credential sharing are explicitly out of scope for this version.
-- **Timeline:** Development must accommodate the full set of assignment deliverables (Vision Document, user stories, wireframes, architecture diagram, GitHub repo with branching strategy, Docker setup, documentation, and demo screenshots).
+- **Timeline:** Development must accommodate the project documentation, user stories, wireframes, architecture diagram, GitHub repository, and demo screenshots.
 ---
 
 ## 8. flow:
@@ -164,42 +164,42 @@ Example branches: main (stable) and feature/vault-dashboard (the one we actually
  
 ## 9. Quick Start – Local Development
 
-To run the loKr application locally, follow these steps:
+The application runs directly on the local machine. Install Node.js and PostgreSQL, then configure the backend to connect to your local database.
 
-1. **Install and Run Docker Desktop:**
-   - Download and install [Docker Desktop](https://www.docker.com/products/docker-desktop) for Windows/macOS/Linux.
-   - Ensure Docker Desktop is active and running.
-
-2. **Environment Configuration:**
-   Copy the example environment file to `.env`:
-   ```bash
-   cp .env.docker.example .env
-   # Or in PowerShell:
-   Copy-Item .env.docker.example .env
+1. **Install dependencies** from the project root and backend directories:
+   ```powershell
+   npm install
+   cd backend
+   npm install
+   cd ..
    ```
 
-3. **Build & Start Container Services:**
-   Run the following command in the project root:
-   ```bash
-   docker compose up --build
-   ```
-   *(Add `-d` to run in detached background mode).*
+2. **Configure the backend:** Copy `backend/.env.example` to `.env` in the project root, then set `DB_USER`, `DB_HOST`, `DB_NAME`, `DB_PASSWORD`, and `DB_PORT` for your local PostgreSQL instance. Set `PORT` if you do not want to use the default `5000`.
 
-4. **Access the Application:**
-   - **Client Web UI:** `http://localhost:5173` (or `http://127.0.0.1:5173`)
-   - **Backend API:** `http://localhost:5000`
-   - **PostgreSQL Database:** `localhost:5432`
+3. **Initialize the database** by running `db/schema.sql` against your local PostgreSQL database.
+
+4. **Start the backend** in one terminal:
+   ```powershell
+   cd backend
+   npm start
+   ```
+
+5. **Start the frontend** in a second terminal from the project root:
+   ```powershell
+   npm run dev
+   ```
+
+   Open `http://localhost:5173`. The frontend talks to the backend at `http://localhost:5000` through the local Vite proxy.
 
 ---
 
 ## 10. Local Development Tools & Architecture
 
-The following tools orchestrate the local environment:
+The application components run as local processes:
 
-- **Docker & Docker Compose:** Containerizes the multi-tier architecture (`lokr-web`, `lokr-api`, and `lokr-db`), guaranteeing deterministic dependencies and complete air-gapped isolation from third-party networks.
-- **Node.js & Express (API container):** Serves authenticated REST endpoints, coordinates cryptographic workflows, and interfaces with PostgreSQL.
-- **React & Vite (Web container):** Fast, component-driven client interface with client-side cryptographic telemetry and password generation.
-- **PostgreSQL 16 Alpine:** Persistent, local relational store for authentication metadata, encrypted master bundles, partitions, and encrypted credentials.
+- **Node.js & Express:** Serves authenticated REST endpoints, coordinates cryptographic workflows, and interfaces with PostgreSQL.
+- **React & Vite:** Provides the client interface, cryptographic telemetry, and password generation.
+- **PostgreSQL:** Local relational store for authentication metadata and encrypted credentials.
 
 ---
 
@@ -209,7 +209,7 @@ The following tools orchestrate the local environment:
 loKr is built upon a **Layered 3-Tier Architecture** to maintain strict Separation of Concerns:
 - **Presentation Layer (React + Tailwind CSS):** Renders intuitive dark-mode dashboards, health audits, password generators, and recovery modals. Never handles or stores master keys directly.
 - **Application Layer (Node.js + Express):** Executes cryptographic primitives, validates session state, and implements strict rate-limiting.
-- **Data Layer (PostgreSQL 16):** Stores only nonces, salts, authentication verifiers ($K_{auth}$), and ASCON-128a encrypted blobs.
+- **Data Layer (PostgreSQL):** Stores only nonces, salts, authentication verifiers ($K_{auth}$), and ASCON-128a encrypted blobs.
 
 ### Zero-Knowledge Key Hierarchy (DEK / KEK)
 At the core of loKr is a defense-in-depth key hierarchy designed so the server never knows or logs plaintext passwords:
@@ -250,8 +250,7 @@ BLAKE3 is an ultra-high-speed cryptographic hash function and PRF based on a Mer
 
 - **Frontend:** React 18, Vite, Tailwind CSS, Lucide React Icons, Geist & JetBrains Mono Typography.
 - **Backend:** Node.js, Express, `argon2` (native bindings), `js-ascon` (ASCON-128a implementation), `hash-wasm` (WebAssembly BLAKE3), `uuid`, `express-rate-limit`.
-- **Database:** PostgreSQL 16 Alpine, Dockerized persistent volumes.
-- **DevOps:** Docker Compose, Multi-stage Dockerfiles, Nginx Alpine reverse proxy.
+- **Database:** PostgreSQL running locally.
 
 ---
 
