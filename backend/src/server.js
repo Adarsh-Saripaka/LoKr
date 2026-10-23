@@ -34,6 +34,18 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`LoKr backend active on http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_commitment TEXT");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_commitment_salt TEXT");
+    app.listen(PORT, () => {
+      console.log(`LoKr backend active on http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to apply database migrations:", err);
+    process.exitCode = 1;
+    await pool.end();
+  }
+}
+
+startServer();

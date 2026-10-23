@@ -9,8 +9,13 @@ CREATE TABLE users (
     wrapped_dek_via_rk BYTEA NOT NULL,
     wrapped_dek_via_rk_iv BYTEA NOT NULL,
     rk_m0 TEXT NOT NULL,
+    recovery_commitment TEXT NOT NULL,
+    recovery_commitment_salt TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_commitment TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_commitment_salt TEXT;
 
 CREATE TABLE credentials (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

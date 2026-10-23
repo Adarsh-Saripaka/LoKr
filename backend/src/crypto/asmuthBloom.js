@@ -40,10 +40,15 @@ function randomBigIntBelow(max) {
   return val % max;
 }
 
-function splitSecret(secretBigInt, threshold = 2, totalShares = 3, options = {}) {
-  const { hmacSecretKey } = options;
+function splitSecret(secretBigInt, threshold = 2, totalShares = 3) {
   if (typeof secretBigInt !== "bigint") {
     secretBigInt = BigInt(secretBigInt);
+  }
+  if (!Number.isInteger(threshold) || !Number.isInteger(totalShares) || threshold < 1 || totalShares < threshold) {
+    throw new Error("Invalid threshold or totalShares");
+  }
+  if (secretBigInt < 0n) {
+    throw new Error("secret must be a non-negative integer");
   }
 
   const secretHex = secretBigInt.toString(16);
@@ -85,25 +90,13 @@ function splitSecret(secretBigInt, threshold = 2, totalShares = 3, options = {})
   const A = 1n + randomBigIntBelow(maxA - 1n);
   const y = secretBigInt + A * m0;
 
-  // in both splitSecret and combineShares: no fallback key
-  if (!hmacSecretKey || (typeof hmacSecretKey === "string" ? hmacSecretKey.length < 16 : hmacSecretKey.length < 16)) {
-    throw new Error("hmacSecretKey is required and must be at least 16 bytes");
-  }
-  const hmacKey = typeof hmacSecretKey === "string" ? Buffer.from(hmacSecretKey) : hmacSecretKey;
-
   const shares = moduli.map((m, idx) => {
     const modulusStr = m.toString();
     const residueStr = (y % m).toString();
-    const hmac = crypto
-      .createHmac("sha256", hmacKey)
-      .update(`${m0.toString()}:${idx}:${modulusStr}:${residueStr}`)
-      .digest("hex");
-
     return {
       index: idx,
       modulus: modulusStr,
       residue: residueStr,
-      hash: hmac,
     };
   });
 
@@ -124,76 +117,43 @@ function splitSecret(secretBigInt, threshold = 2, totalShares = 3, options = {})
   };
 }
 
-function verifyShareHmac(share, m0, hmacKey) {
-  if (!share || typeof share !== "object") return false;
-  if (!share.hash || typeof share.hash !== "string") return false;
-
-  const expectedHmac = crypto
-    .createHmac("sha256", hmacKey)
-    .update(`${m0.toString()}:${share.index}:${share.modulus}:${share.residue}`)
-    .digest("hex");
-
-  const hashBuf = Buffer.from(share.hash, "hex");
-  const expectedBuf = Buffer.from(expectedHmac, "hex");
-
-  // Strict length check before timingSafeEqual
-  if (hashBuf.length !== 32 || expectedBuf.length !== 32 || hashBuf.length !== expectedBuf.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(hashBuf, expectedBuf);
-}
-
 function combineShares(shares, m0Input, threshold = 2, options = {}) {
-  const { hmacSecretKey, commitment, commitmentSalt, allowedModuli } = options;
+  const { commitment, commitmentSalt, allowedModuli } = options;
 
-  // in both splitSecret and combineShares: no fallback key
-  if (!hmacSecretKey || (typeof hmacSecretKey === "string" ? hmacSecretKey.length < 16 : hmacSecretKey.length < 16)) {
-    throw new Error("hmacSecretKey is required and must be at least 16 bytes");
-  }
-  const hmacKey = typeof hmacSecretKey === "string" ? Buffer.from(hmacSecretKey) : hmacSecretKey;
-
-  // make the commitment mandatory
   if (!commitment || !commitmentSalt) {
     throw new Error("commitment and commitmentSalt are required");
   }
 
-  if (!Array.isArray(shares) || shares.length < threshold) {
+  if (!Number.isInteger(threshold) || threshold < 1 || !Array.isArray(shares) || shares.length < threshold) {
     throw new Error(`At least ${threshold} shares required`);
   }
 
   const m0 = typeof m0Input === "bigint" ? m0Input : BigInt(m0Input);
 
-  // 1. Mandatory HMAC & validation of indices and residues
   const seenIndices = new Set();
   const allowedModuliSet = Array.isArray(allowedModuli) ? new Set(allowedModuli.map(String)) : null;
 
   for (const s of shares) {
-    // Make HMAC mandatory
-    if (!s || !s.hash) {
-      throw new Error(`Mandatory share HMAC missing for share index ${s?.index ?? "unknown"}. Rejected.`);
+    if (!s || !Number.isInteger(s.index) || s.index < 0) {
+      throw new Error("Invalid share index");
     }
-
-    if (!verifyShareHmac(s, m0, hmacKey)) {
-      throw new Error(`HMAC authentication failed for share index ${s.index}. Forgery or tampering detected.`);
-    }
-
-    // duplicate check with normalized string
     const idx = String(s.index);
     if (seenIndices.has(idx)) {
       throw new Error(`Duplicate share index detected: ${idx}`);
     }
     seenIndices.add(idx);
 
-    // Validate modulus belongs to known moduli list if provided
+    if (!/^\d+$/.test(String(s.modulus)) || !/^\d+$/.test(String(s.residue))) {
+      throw new Error(`Invalid modulus or residue for share index ${s.index}`);
+    }
+
     if (allowedModuliSet && !allowedModuliSet.has(String(s.modulus))) {
       throw new Error(`Unrecognized modulus for share index ${s.index}`);
     }
 
-    // Validate residue is in valid range: 0 <= residue < modulus
     const modBig = BigInt(s.modulus);
     const resBig = BigInt(s.residue);
-    if (resBig < 0n || resBig >= modBig) {
+    if (modBig <= m0 || resBig < 0n || resBig >= modBig) {
       throw new Error(`Residue out of range for share index ${s.index}`);
     }
   }
@@ -205,7 +165,6 @@ function combineShares(shares, m0Input, threshold = 2, options = {}) {
   const y = crtCombine(residues, moduli);
   const recoveredSecret = y % m0;
 
-  // 2. Mandatory commitment verification: SHA-256(secretHex || salt)
   const recoveredHex = recoveredSecret.toString(16).padStart(32, "0");
   const expectedCommitment = crypto
     .createHash("sha256")

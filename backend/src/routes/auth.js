@@ -77,14 +77,15 @@ router.post("/setup", async (req, res) => {
 
     // 9. Split RK using Asmuth-Bloom (t=2, n=3)
     const rkBigInt = BigInt("0x" + rk.toString("hex"));
-    const { m0, shares } = splitSecret(rkBigInt, 2, 3);
+    const { m0, shares, commitment, commitmentSalt } = splitSecret(rkBigInt, 2, 3);
 
     const result = await pool.query(
       `INSERT INTO users (
         auth_verifier, kdf_salt, wrapped_dek, wrapped_dek_iv,
-        wrapped_dek_via_rk, wrapped_dek_via_rk_iv, rk_m0
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [authVerifier, salt, wrappedDek, wrappedDekIv, wrappedDekViaRk, wrappedDekViaRkIv, m0]
+        wrapped_dek_via_rk, wrapped_dek_via_rk_iv, rk_m0,
+        recovery_commitment, recovery_commitment_salt
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [authVerifier, salt, wrappedDek, wrappedDekIv, wrappedDekViaRk, wrappedDekViaRkIv, m0, commitment, commitmentSalt]
     );
 
     const userId = result.rows[0].id;
@@ -122,11 +123,11 @@ router.post("/recover", async (req, res) => {
 
     const candidates = vaultId
       ? (await pool.query(
-          "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users WHERE id = $1",
+          "SELECT id, rk_m0, recovery_commitment, recovery_commitment_salt, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users WHERE id = $1",
           [vaultId]
         )).rows
       : (await pool.query(
-          "SELECT id, rk_m0, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users ORDER BY created_at DESC"
+          "SELECT id, rk_m0, recovery_commitment, recovery_commitment_salt, wrapped_dek_via_rk, wrapped_dek_via_rk_iv FROM users ORDER BY created_at DESC"
         )).rows;
 
     if (candidates.length === 0) {
@@ -134,9 +135,12 @@ router.post("/recover", async (req, res) => {
     }
 
     for (const candidate of candidates) {
-      if (!candidate.rk_m0 || !candidate.wrapped_dek_via_rk || !candidate.wrapped_dek_via_rk_iv) continue;
+      if (!candidate.rk_m0 || !candidate.recovery_commitment || !candidate.recovery_commitment_salt || !candidate.wrapped_dek_via_rk || !candidate.wrapped_dek_via_rk_iv) continue;
       try {
-        const recoveredRkBigInt = combineShares(shares, candidate.rk_m0, 2);
+        const recoveredRkBigInt = combineShares(shares, candidate.rk_m0, 2, {
+          commitment: candidate.recovery_commitment,
+          commitmentSalt: candidate.recovery_commitment_salt,
+        });
         const rkBuffer = bigIntTo16ByteBuffer(recoveredRkBigInt);
 
         const dekBase64 = decrypt(candidate.wrapped_dek_via_rk, candidate.wrapped_dek_via_rk_iv, rkBuffer);
@@ -168,7 +172,12 @@ router.post("/recover", async (req, res) => {
 
     // 3. Call splitSecret on the new RK to get a new m0 and new shares.
     const newRkBigInt = BigInt("0x" + newRk.toString("hex"));
-    const { m0: newM0, shares: newShares } = splitSecret(newRkBigInt, 2, 3);
+    const {
+      m0: newM0,
+      shares: newShares,
+      commitment: newCommitment,
+      commitmentSalt: newCommitmentSalt,
+    } = splitSecret(newRkBigInt, 2, 3);
 
     // Derive new keys from newMasterPassword
     const newSalt = crypto.randomBytes(16);
@@ -193,8 +202,10 @@ router.post("/recover", async (req, res) => {
         wrapped_dek_iv = $4,
         wrapped_dek_via_rk = $5,
         wrapped_dek_via_rk_iv = $6,
-        rk_m0 = $7
-       WHERE id = $8`,
+        rk_m0 = $7,
+        recovery_commitment = $8,
+        recovery_commitment_salt = $9
+       WHERE id = $10`,
       [
         newAuthVerifier,
         newSalt,
@@ -203,6 +214,8 @@ router.post("/recover", async (req, res) => {
         newWrappedDekViaRk,
         newWrappedDekViaRkIv,
         newM0,
+        newCommitment,
+        newCommitmentSalt,
         user.id,
       ]
     );
@@ -353,7 +366,12 @@ router.post("/change-password", requireAuth, async (req, res) => {
       newRk
     );
     const newRkBigInt = BigInt("0x" + newRk.toString("hex"));
-    const { m0: newM0, shares: newShares } = splitSecret(newRkBigInt, 2, 3);
+    const {
+      m0: newM0,
+      shares: newShares,
+      commitment: newCommitment,
+      commitmentSalt: newCommitmentSalt,
+    } = splitSecret(newRkBigInt, 2, 3);
 
     // 6. Atomically update users table with new password AND new RK material
     await pool.query(
@@ -364,8 +382,10 @@ router.post("/change-password", requireAuth, async (req, res) => {
         wrapped_dek_iv = $4,
         wrapped_dek_via_rk = $5,
         wrapped_dek_via_rk_iv = $6,
-        rk_m0 = $7
-       WHERE id = $8`,
+        rk_m0 = $7,
+        recovery_commitment = $8,
+        recovery_commitment_salt = $9
+       WHERE id = $10`,
       [
         newAuthVerifier,
         newSalt,
@@ -374,6 +394,8 @@ router.post("/change-password", requireAuth, async (req, res) => {
         newWrappedDekViaRk,
         newWrappedDekViaRkIv,
         newM0,
+        newCommitment,
+        newCommitmentSalt,
         req.user.id,
       ]
     );

@@ -143,20 +143,19 @@ async function main() {
   console.log("-".repeat(100));
   const rk = crypto.randomBytes(16);
   const rkBigInt = BigInt("0x" + rk.toString("hex"));
-  const hmacSecretKey = crypto.randomBytes(32).toString("hex");
 
   let splitResult;
   results["ab_split_2of3"] = await bench("Asmuth-Bloom split   (t=2, n=3)  128-bit secret", async () => {
-    splitResult = splitSecret(rkBigInt, 2, 3, { hmacSecretKey });
+    splitResult = splitSecret(rkBigInt, 2, 3);
   }, 5);
 
   const { m0, shares, commitment, commitmentSalt, moduli } = splitResult;
   results["ab_combine_2of3"] = await bench("Asmuth-Bloom combine (t=2, n=3)  via CRT", async () => {
-    combineShares(shares.slice(0, 2), m0, 2, { hmacSecretKey, commitment, commitmentSalt, allowedModuli: moduli });
+    combineShares(shares.slice(0, 2), m0, 2, { commitment, commitmentSalt, allowedModuli: moduli });
   }, 20);
 
   results["ab_split_3of5"] = await bench("Asmuth-Bloom split   (t=3, n=5)  128-bit secret", async () => {
-    splitSecret(rkBigInt, 3, 5, { hmacSecretKey });
+    splitSecret(rkBigInt, 3, 5);
   }, 5);
 
   // ── 6. Throughput ─────────────────────────────────────────────────────────
