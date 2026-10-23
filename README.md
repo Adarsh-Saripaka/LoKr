@@ -28,6 +28,7 @@ Most popular password managers rely on cloud storage and third-party servers to 
 - **Data ownership concerns:** Users don't always have full, transparent control over how and where their data is stored.
 - **Subscription lock-in:** Many providers gate core features behind recurring subscriptions.
 loKr solves this by removing the cloud entirely. Credentials are encrypted and stored **only** on the user's own device, eliminating server-side breach risk, removing internet dependency, and giving users full, permanent ownership of their data.
+-**Recovery Mechanism:** Many password managers don't provide appropriate recovery mechanism as during recovery many of them either try to use email id to recover or use a third party server causing a sense of uneasiness among the customers regarding this.
  
 ---
  
