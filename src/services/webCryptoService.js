@@ -1,9 +1,12 @@
 /**
  * ═════════════════════════════════════════════════════════════════════
  * loKr WebCrypto Service
- * Sovereign client-side cryptographic engine utilizing Web Crypto API.
- * Standards: AES-256-GCM, PBKDF2-SHA256 (600,000 rounds), RFC 6238 TOTP,
- * BIP-39 mnemonic generation, and hardware enclave attestation.
+ * Client-side utility engine utilizing Web Crypto API.
+ * Handles: entropy scoring, password/passphrase generation, RFC 6238 TOTP,
+ * BIP-39 mnemonic generation, and hardware enclave detection.
+ *
+ * NOTE: Vault encryption is handled exclusively server-side via ASCON-128a
+ * (NIST SP 800-232). No AES/PBKDF2 operations are performed in the browser.
  * ═════════════════════════════════════════════════════════════════════
  */
 import BIP39_WORDS from '../data/bip39Words.json';
@@ -43,68 +46,7 @@ export function hexToBuf(hex) {
     }
     return bytes;
 }
-/**
- * Derive AES-GCM Key using PBKDF2 with 600,000 iterations (OWASP recommendation)
- */
-export async function deriveMasterKey(passphrase, salt, iterations = 600000) {
-    const enc = new TextEncoder();
-    const keyMaterial = await window.crypto.subtle.importKey('raw', enc.encode(passphrase), { name: 'PBKDF2' }, false, ['deriveKey']);
-    return window.crypto.subtle.deriveKey({
-        name: 'PBKDF2',
-        salt: salt,
-        iterations,
-        hash: 'SHA-256',
-    }, keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-/**
- * Encrypt plaintext using AES-256-GCM
- */
-export async function encryptData(plaintext, key) {
-    const iv = getRandomBytes(12); // 96-bit IV standard for AES-GCM
-    const enc = new TextEncoder();
-    const data = enc.encode(plaintext);
-    const encryptedBuffer = await window.crypto.subtle.encrypt({
-        name: 'AES-GCM',
-        iv: iv,
-        tagLength: 128,
-    }, key, data);
-    const totalBytes = new Uint8Array(encryptedBuffer);
-    // Last 16 bytes is the authentication tag in AES-GCM
-    const tag = totalBytes.slice(totalBytes.length - 16);
-    const cipherOnly = totalBytes.slice(0, totalBytes.length - 16);
-    return {
-        ciphertextHex: bufToHex(cipherOnly),
-        ivHex: bufToHex(iv),
-        tagHex: bufToHex(tag),
-    };
-}
-/**
- * Decrypt ciphertext using AES-256-GCM
- */
-export async function decryptData(ciphertextHex, ivHex, tagHex, key) {
-    const cipherBytes = hexToBuf(ciphertextHex);
-    const tagBytes = hexToBuf(tagHex);
-    const ivBytes = hexToBuf(ivHex);
-    const combined = new Uint8Array(cipherBytes.length + tagBytes.length);
-    combined.set(cipherBytes, 0);
-    combined.set(tagBytes, cipherBytes.length);
-    const decryptedBuffer = await window.crypto.subtle.decrypt({
-        name: 'AES-GCM',
-        iv: ivBytes,
-        tagLength: 128,
-    }, key, combined);
-    const dec = new TextDecoder();
-    return dec.decode(decryptedBuffer);
-}
-/**
- * Generate SHA-256 fingerprint for verification
- */
-export async function generateFingerprint(input) {
-    const enc = new TextEncoder();
-    const hashBuffer = await window.crypto.subtle.digest('SHA-256', enc.encode(input));
-    const hex = bufToHex(hashBuffer);
-    return `0x${hex.slice(0, 6).toUpperCase()}...${hex.slice(-4).toUpperCase()}`;
-}
+
 /**
  * Calculate Entropy in bits & estimated crack time
  */
