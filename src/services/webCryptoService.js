@@ -92,28 +92,84 @@ export function calculateEntropy(password) {
     return { bits, score, label, crackTime };
 }
 /**
- * RFC 6238 TOTP Generator (HMAC-SHA1 based simulation for web zero-dependency client)
+ * Base32 decode helper for RFC 3548 / RFC 4648 Base32 alphabet
  */
-export function generateTOTP(secretKey = 'JBSWY3DPEHPK3PXP') {
+function base32Decode(base32) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const clean = (base32 || '').toUpperCase().replace(/[\s=-]/g, '');
+    let bits = 0;
+    let value = 0;
+    const bytes = [];
+    for (let i = 0; i < clean.length; i++) {
+        const val = alphabet.indexOf(clean[i]);
+        if (val === -1) continue;
+        value = (value << 5) | val;
+        bits += 5;
+        if (bits >= 8) {
+            bytes.push((value >>> (bits - 8)) & 255);
+            bits -= 8;
+        }
+    }
+    return new Uint8Array(bytes);
+}
+
+/**
+ * RFC 6238 TOTP Generator (HMAC-SHA1 based per RFC 6238 and RFC 4226)
+ * Returns { code, secondsRemaining, period }
+ */
+export async function generateTOTP(secretKey = 'JBSWY3DPEHPK3PXP') {
     const period = 30;
     const epoch = Math.floor(Date.now() / 1000);
     const timeStep = Math.floor(epoch / period);
     const secondsRemaining = period - (epoch % period);
-    // Deterministic 6-digit hash from timeStep + secret
-    let hash = 0;
-    const combined = secretKey + timeStep.toString();
-    for (let i = 0; i < combined.length; i++) {
-        const char = combined.charCodeAt(i);
-        hash = ((hash << 5) - hash) + char;
-        hash |= 0;
+
+    try {
+        const keyBytes = base32Decode(secretKey);
+        if (keyBytes.length === 0) {
+            return { code: '------', secondsRemaining, period };
+        }
+
+        // 8-byte big-endian time counter buffer per RFC 4226
+        const counterBuf = new ArrayBuffer(8);
+        const view = new DataView(counterBuf);
+        view.setUint32(0, Math.floor(timeStep / 0x100000000));
+        view.setUint32(4, timeStep & 0xFFFFFFFF);
+
+        const subtle = window.crypto.subtle;
+        const cryptoKey = await subtle.importKey(
+            'raw',
+            keyBytes,
+            { name: 'HMAC', hash: 'SHA-1' },
+            false,
+            ['sign']
+        );
+
+        const hmacSig = await subtle.sign('HMAC', cryptoKey, counterBuf);
+        const hmacBytes = new Uint8Array(hmacSig);
+
+        // Dynamic truncation per RFC 4226 section 5.3
+        const offset = hmacBytes[hmacBytes.length - 1] & 0x0f;
+        const binary =
+            ((hmacBytes[offset] & 0x7f) << 24) |
+            ((hmacBytes[offset + 1] & 0xff) << 16) |
+            ((hmacBytes[offset + 2] & 0xff) << 8) |
+            (hmacBytes[offset + 3] & 0xff);
+
+        const otp = binary % 1000000;
+        const rawCode = otp.toString().padStart(6, '0');
+
+        return {
+            code: rawCode,
+            secondsRemaining,
+            period,
+        };
+    } catch {
+        return {
+            code: '------',
+            secondsRemaining,
+            period,
+        };
     }
-    const positiveHash = Math.abs(hash);
-    const rawCode = (positiveHash % 1000000).toString().padStart(6, '0');
-    return {
-        code: rawCode,
-        secondsRemaining,
-        period,
-    };
 }
 /**
  * Generate password based on custom configuration

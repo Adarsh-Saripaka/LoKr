@@ -3,14 +3,27 @@ import { Copy, Check, Shield } from 'lucide-react';
 import { generateTOTP } from '../services/webCryptoService';
 import toast from 'react-hot-toast';
 export const TotpPulseWheel = ({ secretKey = 'JBSWY3DPEHPK3PXP', size = 'md', showCode = true, inline = false, className = '', }) => {
-    const [totpData, setTotpData] = useState(() => generateTOTP(secretKey));
+    const [totpData, setTotpData] = useState({
+        code: '------',
+        secondsRemaining: 30 - (Math.floor(Date.now() / 1000) % 30),
+        period: 30
+    });
     const [isCopied, setIsCopied] = useState(false);
     useEffect(() => {
-        // Update every second
-        const interval = setInterval(() => {
-            setTotpData(generateTOTP(secretKey));
-        }, 1000);
-        return () => clearInterval(interval);
+        let isMounted = true;
+        const update = async () => {
+            const data = await generateTOTP(secretKey);
+            if (isMounted) {
+                setTotpData(data);
+            }
+        };
+
+        update();
+        const interval = setInterval(update, 1000);
+        return () => {
+            isMounted = false;
+            clearInterval(interval);
+        };
     }, [secretKey]);
     const { code, secondsRemaining, period } = totpData;
     const isUrgent = secondsRemaining <= 5;
@@ -22,7 +35,7 @@ export const TotpPulseWheel = ({ secretKey = 'JBSWY3DPEHPK3PXP', size = 'md', sh
     const radius = (dimensions - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference * (1 - progressRatio);
-    const formattedCode = `${code.slice(0, 3)} ${code.slice(3, 6)}`;
+    const formattedCode = code && code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3, 6)}` : code;
     const handleCopy = (e) => {
         e.stopPropagation();
         navigator.clipboard.writeText(code);
