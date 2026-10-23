@@ -40,7 +40,8 @@ function randomBigIntBelow(max) {
   return val % max;
 }
 
-function splitSecret(secretBigInt, threshold = 2, totalShares = 3) {
+function splitSecret(secretBigInt, threshold = 2, totalShares = 3, options = {}) {
+  const { hmacSecretKey } = options;
   if (typeof secretBigInt !== "bigint") {
     secretBigInt = BigInt(secretBigInt);
   }
@@ -84,27 +85,141 @@ function splitSecret(secretBigInt, threshold = 2, totalShares = 3) {
   const A = 1n + randomBigIntBelow(maxA - 1n);
   const y = secretBigInt + A * m0;
 
-  const shares = moduli.map((m, idx) => ({
-    index: idx,
-    modulus: m.toString(),
-    residue: (y % m).toString(),
-  }));
+  // in both splitSecret and combineShares: no fallback key
+  if (!hmacSecretKey || (typeof hmacSecretKey === "string" ? hmacSecretKey.length < 16 : hmacSecretKey.length < 16)) {
+    throw new Error("hmacSecretKey is required and must be at least 16 bytes");
+  }
+  const hmacKey = typeof hmacSecretKey === "string" ? Buffer.from(hmacSecretKey) : hmacSecretKey;
 
-  return { m0: m0.toString(), shares };
+  const shares = moduli.map((m, idx) => {
+    const modulusStr = m.toString();
+    const residueStr = (y % m).toString();
+    const hmac = crypto
+      .createHmac("sha256", hmacKey)
+      .update(`${m0.toString()}:${idx}:${modulusStr}:${residueStr}`)
+      .digest("hex");
+
+    return {
+      index: idx,
+      modulus: modulusStr,
+      residue: residueStr,
+      hash: hmac,
+    };
+  });
+
+  // Generate cryptographic commitment to secret: SHA-256(secretHex || salt)
+  const commitmentSalt = crypto.randomBytes(16).toString("hex");
+  const paddedSecretHex = secretHex.padStart(32, "0");
+  const commitment = crypto
+    .createHash("sha256")
+    .update(`${paddedSecretHex}:${commitmentSalt}`)
+    .digest("hex");
+
+  return {
+    m0: m0.toString(),
+    moduli: moduli.map((m) => m.toString()),
+    commitment,
+    commitmentSalt,
+    shares,
+  };
 }
 
-function combineShares(shares, m0Input, threshold = 2) {
+function verifyShareHmac(share, m0, hmacKey) {
+  if (!share || typeof share !== "object") return false;
+  if (!share.hash || typeof share.hash !== "string") return false;
+
+  const expectedHmac = crypto
+    .createHmac("sha256", hmacKey)
+    .update(`${m0.toString()}:${share.index}:${share.modulus}:${share.residue}`)
+    .digest("hex");
+
+  const hashBuf = Buffer.from(share.hash, "hex");
+  const expectedBuf = Buffer.from(expectedHmac, "hex");
+
+  // Strict length check before timingSafeEqual
+  if (hashBuf.length !== 32 || expectedBuf.length !== 32 || hashBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(hashBuf, expectedBuf);
+}
+
+function combineShares(shares, m0Input, threshold = 2, options = {}) {
+  const { hmacSecretKey, commitment, commitmentSalt, allowedModuli } = options;
+
+  // in both splitSecret and combineShares: no fallback key
+  if (!hmacSecretKey || (typeof hmacSecretKey === "string" ? hmacSecretKey.length < 16 : hmacSecretKey.length < 16)) {
+    throw new Error("hmacSecretKey is required and must be at least 16 bytes");
+  }
+  const hmacKey = typeof hmacSecretKey === "string" ? Buffer.from(hmacSecretKey) : hmacSecretKey;
+
+  // make the commitment mandatory
+  if (!commitment || !commitmentSalt) {
+    throw new Error("commitment and commitmentSalt are required");
+  }
+
   if (!Array.isArray(shares) || shares.length < threshold) {
     throw new Error(`At least ${threshold} shares required`);
   }
 
   const m0 = typeof m0Input === "bigint" ? m0Input : BigInt(m0Input);
+
+  // 1. Mandatory HMAC & validation of indices and residues
+  const seenIndices = new Set();
+  const allowedModuliSet = Array.isArray(allowedModuli) ? new Set(allowedModuli.map(String)) : null;
+
+  for (const s of shares) {
+    // Make HMAC mandatory
+    if (!s || !s.hash) {
+      throw new Error(`Mandatory share HMAC missing for share index ${s?.index ?? "unknown"}. Rejected.`);
+    }
+
+    if (!verifyShareHmac(s, m0, hmacKey)) {
+      throw new Error(`HMAC authentication failed for share index ${s.index}. Forgery or tampering detected.`);
+    }
+
+    // duplicate check with normalized string
+    const idx = String(s.index);
+    if (seenIndices.has(idx)) {
+      throw new Error(`Duplicate share index detected: ${idx}`);
+    }
+    seenIndices.add(idx);
+
+    // Validate modulus belongs to known moduli list if provided
+    if (allowedModuliSet && !allowedModuliSet.has(String(s.modulus))) {
+      throw new Error(`Unrecognized modulus for share index ${s.index}`);
+    }
+
+    // Validate residue is in valid range: 0 <= residue < modulus
+    const modBig = BigInt(s.modulus);
+    const resBig = BigInt(s.residue);
+    if (resBig < 0n || resBig >= modBig) {
+      throw new Error(`Residue out of range for share index ${s.index}`);
+    }
+  }
+
   const selectedShares = shares.slice(0, threshold);
   const residues = selectedShares.map((s) => BigInt(s.residue));
   const moduli = selectedShares.map((s) => BigInt(s.modulus));
 
   const y = crtCombine(residues, moduli);
-  return y % m0;
+  const recoveredSecret = y % m0;
+
+  // 2. Mandatory commitment verification: SHA-256(secretHex || salt)
+  const recoveredHex = recoveredSecret.toString(16).padStart(32, "0");
+  const expectedCommitment = crypto
+    .createHash("sha256")
+    .update(`${recoveredHex}:${commitmentSalt}`)
+    .digest("hex");
+
+  const commBuf = Buffer.from(commitment, "hex");
+  const expBuf = Buffer.from(expectedCommitment, "hex");
+
+  if (commBuf.length !== 32 || expBuf.length !== 32 || !crypto.timingSafeEqual(commBuf, expBuf)) {
+    throw new Error("Secret commitment verification failed: reconstructed secret does not match the original commitment.");
+  }
+
+  return recoveredSecret;
 }
 
 function bigIntTo16ByteBuffer(bigIntVal) {

@@ -89,6 +89,9 @@ export const RecoverySharesModal = ({ isOpen, onClose, shares = [], title = "Rec
               <div className="space-y-1 text-[10px] font-mono text-[#8E95A5] break-all">
                 <div><span className="text-slate-400">Modulus (m):</span> {share.modulus}</div>
                 <div><span className="text-slate-400">Residue (s):</span> {share.residue}</div>
+                {share.hash && (
+                  <div><span className="text-slate-400">SHA-256 Tag:</span> <span className="text-[#38BDF8]">{share.hash}</span></div>
+                )}
               </div>
             </div>
           ))}
