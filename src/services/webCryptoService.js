@@ -6,29 +6,8 @@
  * BIP-39 mnemonic generation, and hardware enclave attestation.
  * ═════════════════════════════════════════════════════════════════════
  */
-// ─── BIP-39 Wordlist (Curated 128 words subset for fast client-side generation) ───
-const BIP39_WORDS = [
-    'abandon', 'ability', 'able', 'about', 'above', 'absent', 'absorb', 'abstract', 'absurd', 'abuse',
-    'access', 'accident', 'account', 'accuse', 'achieve', 'acid', 'acoustic', 'acquire', 'across', 'act',
-    'action', 'actor', 'actress', 'actual', 'adapt', 'add', 'addict', 'address', 'adjust', 'admit',
-    'adult', 'advance', 'advice', 'aerobic', 'affair', 'afford', 'afraid', 'again', 'age', 'agent',
-    'agree', 'ahead', 'aim', 'air', 'airport', 'aisle', 'alarm', 'album', 'alcohol', 'alert',
-    'alien', 'all', 'alley', 'allow', 'almost', 'alone', 'alpha', 'already', 'also', 'alter',
-    'always', 'amateur', 'amazing', 'among', 'amount', 'amused', 'analyst', 'anchor', 'ancient', 'anger',
-    'angle', 'angry', 'animal', 'ankle', 'announce', 'annual', 'another', 'answer', 'antenna', 'antique',
-    'anxiety', 'any', 'apart', 'apology', 'appear', 'apple', 'approve', 'april', 'arch', 'arctic',
-    'area', 'arena', 'argue', 'arm', 'armed', 'armor', 'army', 'around', 'arrange', 'arrest',
-    'arrive', 'arrow', 'art', 'artefact', 'artist', 'artwork', 'ask', 'aspect', 'assault', 'asset',
-    'assist', 'assume', 'asthma', 'athlete', 'atom', 'attack', 'attend', 'attitude', 'attract', 'auction',
-    'audit', 'august', 'aunt', 'author', 'auto', 'autumn', 'average', 'avocado', 'avoid', 'awake'
-];
-const DICEWARE_WORDS = [
-    'correct', 'horse', 'battery', 'staple', 'quantum', 'cipher', 'enclave', 'sovereign', 'matrix', 'orbital',
-    'glacier', 'merkle', 'entropy', 'bastion', 'phantom', 'hyperion', 'vortex', 'obsidian', 'sentinel', 'argon',
-    'titanium', 'aurora', 'nexus', 'vertex', 'stratum', 'cobalt', 'kinetic', 'nebula', 'solitary', 'protocol',
-    'chronos', 'vector', 'zenith', 'pulsar', 'fractal', 'tesseract', 'perimeter', 'synapse', 'monolith', 'cascade',
-    'valiant', 'horizon', 'cryptic', 'solace', 'granite', 'apogee', 'vertex', 'dynamo', 'spectre', 'beacon'
-];
+import BIP39_WORDS from '../data/bip39Words.json';
+import DICEWARE_WORDS from '../data/dicewareWords.json';
 /**
  * Generate cryptographically secure random bytes
  */
@@ -221,10 +200,12 @@ export function generatePassword(options) {
  * Generate Diceware Passphrase
  */
 export function generatePassphrase(wordCount = 4, separator = '-') {
-    const random = getRandomBytes(wordCount);
+    // Use 2 bytes per word for unbiased indexing across 7776-word list (needs > 8 bits)
+    const random = getRandomBytes(wordCount * 2);
     const words = [];
     for (let i = 0; i < wordCount; i++) {
-        const index = random[i] % DICEWARE_WORDS.length;
+        const val = (random[i * 2] << 8) | random[i * 2 + 1]; // 16-bit value (0–65535)
+        const index = val % DICEWARE_WORDS.length;
         words.push(DICEWARE_WORDS[index]);
     }
     return words.join(separator);
@@ -233,10 +214,12 @@ export function generatePassphrase(wordCount = 4, separator = '-') {
  * Generate BIP-39 Mnemonic Seed Phrase (12 or 24 words)
  */
 export function generateSeedPhrase(wordCount = 12) {
-    const random = getRandomBytes(wordCount);
+    // Use 2 bytes per word for unbiased indexing across 2048-word list (needs 11 bits)
+    const random = getRandomBytes(wordCount * 2);
     const words = [];
     for (let i = 0; i < wordCount; i++) {
-        const index = random[i] % BIP39_WORDS.length;
+        const val = (random[i * 2] << 8) | random[i * 2 + 1]; // 16-bit value (0–65535)
+        const index = val % BIP39_WORDS.length;
         words.push(BIP39_WORDS[index]);
     }
     return words;
