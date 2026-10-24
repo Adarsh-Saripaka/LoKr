@@ -2,17 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { Copy, Check, Shield } from 'lucide-react';
 import { generateTOTP } from '../services/webCryptoService';
 import toast from 'react-hot-toast';
-export const TotpPulseWheel = ({ secretKey, size = 'md', showCode = true, inline = false, className = '', }) => {
+export const TotpPulseWheel = ({ secretKey, period: initialPeriod = 30, size = 'md', showCode = true, inline = false, className = '', }) => {
     const [totpData, setTotpData] = useState({
         code: '------',
-        secondsRemaining: 30 - (Math.floor(Date.now() / 1000) % 30),
-        period: 30
+        secondsRemaining: initialPeriod - (Math.floor(Date.now() / 1000) % initialPeriod),
+        period: initialPeriod
     });
     const [isCopied, setIsCopied] = useState(false);
     useEffect(() => {
         let isMounted = true;
         const update = async () => {
-            const data = await generateTOTP(secretKey);
+            const data = await generateTOTP(secretKey, initialPeriod);
             if (isMounted) {
                 setTotpData(data);
             }
@@ -24,7 +24,7 @@ export const TotpPulseWheel = ({ secretKey, size = 'md', showCode = true, inline
             isMounted = false;
             clearInterval(interval);
         };
-    }, [secretKey]);
+    }, [secretKey, initialPeriod]);
     const { code, secondsRemaining, period } = totpData;
     const isUrgent = secondsRemaining <= 5;
     const strokeColor = isUrgent ? '#F59E0B' : '#2563EB';

@@ -106,7 +106,7 @@ export const CipherWorkspacePane = ({ cipher, onEdit, onDelete, onToggleFavorite
         <div className="space-y-1.5">
             <span className="text-[10px] uppercase font-mono text-[#8E95A5]">Two-Factor Authenticator</span>
             {cipher.totpSecret
-              ? <TotpPulseWheel secretKey={cipher.totpSecret}/>
+              ? <TotpPulseWheel secretKey={cipher.totpSecret} period={cipher.totpPeriod || 30}/>
               : <p className="text-xs text-[#8E95A5]">Not configured. Edit this cipher to add the account's authenticator setup key.</p>}
           </div>
 

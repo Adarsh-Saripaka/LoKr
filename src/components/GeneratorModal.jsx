@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, RefreshCw, Copy, Check, Zap, } from 'lucide-react';
-import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey, } from '../services/webCryptoService';
+import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey, generateTotpSecret, } from '../services/webCryptoService';
 import { EntropyMeter } from './EntropyMeter';
 import toast from 'react-hot-toast';
 export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
@@ -30,6 +30,9 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
         }
         else if (mode === 'hex') {
             result = generateHexKey(32);
+        }
+        else if (mode === 'totp') {
+            result = generateTotpSecret(32);
         }
         setGeneratedSecret(result);
     };
@@ -67,8 +70,8 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
 
         <div className="p-6 space-y-5">
           {/* Mode Tabs */}
-          <div className="grid grid-cols-4 gap-1 p-1 bg-[#08090B] border border-[#212530] rounded-[4px]">
-            {['password', 'passphrase', 'seed', 'hex'].map(m => (<button key={m} type="button" onClick={() => {
+          <div className="grid grid-cols-5 gap-1 p-1 bg-[#08090B] border border-[#212530] rounded-[4px]">
+            {['password', 'passphrase', 'seed', 'hex', 'totp'].map(m => (<button key={m} type="button" onClick={() => {
                 setMode(m);
                 setTimeout(handleGenerate, 0);
             }} className={`py-1.5 text-xs font-mono uppercase rounded-[2px] transition-all cursor-pointer ${mode === m

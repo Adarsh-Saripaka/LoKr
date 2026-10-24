@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2, Lock, RefreshCw, Layers, } from 'lucide-react';
 import { VAULT_PARTITIONS, VAULT_CATEGORIES } from '../constants/vaultConstants';
-import { generatePassword, generateSeedPhrase, generateHexKey } from '../services/webCryptoService';
+import { generatePassword, generateSeedPhrase, generateHexKey, generateTotpSecret } from '../services/webCryptoService';
 import { EntropyMeter } from './EntropyMeter';
 export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaultPartition = 'personal', defaultCategory = 'logins', }) => {
     if (!isOpen)
@@ -158,9 +158,28 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
 
           {/* TOTP Authenticator Secret */}
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Authenticator Setup Key (Base32)</label>
-            <input type="text" value={totpSecret} onChange={e => setTotpSecret(e.target.value.replace(/\s+/g, '').toUpperCase())} placeholder="Paste the setup key from the account's 2FA settings" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
-            <p className="text-[10px] text-[#8E95A5]">Use the authenticator setup key provided by the account when enabling 2FA—not a generated one-time code.</p>
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">2FA Authenticator Setup Key (From Service)</label>
+              <button
+                type="button"
+                onClick={() => setTotpSecret(generateTotpSecret())}
+                className="flex items-center gap-1 text-[10px] font-mono text-[#8E95A5] hover:text-[#2563EB] cursor-pointer"
+                title="Generate a brand new random Base32 seed (for self-hosted or testing accounts)"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>GENERATE RANDOM KEY</span>
+              </button>
+            </div>
+            <input
+              type="text"
+              value={totpSecret}
+              onChange={e => setTotpSecret(e.target.value.trim())}
+              placeholder="Paste the secret from GitHub/Google (e.g. 3PZX5CMP7TY6PAZ7 or otpauth://...)"
+              className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"
+            />
+            <p className="text-[10px] text-[#8E95A5]">
+              Copy the setup key shown by the service (on GitHub, click <span className="text-[#2563EB] font-mono">"setup key"</span> below the QR code) and paste it here.
+            </p>
           </div>
 
           {/* Dynamic Custom Fields */}

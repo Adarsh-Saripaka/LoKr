@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, RefreshCw, Copy, Check, Shield } from 'lucide-react';
-import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey } from '../services/webCryptoService';
+import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey, generateTotpSecret } from '../services/webCryptoService';
 import { EntropyMeter } from '../components/EntropyMeter';
 import toast from 'react-hot-toast';
 
@@ -31,6 +31,8 @@ export const GeneratorPage = () => {
       result = generateSeedPhrase(seedWords).join(' ');
     } else if (mode === 'hex') {
       result = generateHexKey(32);
+    } else if (mode === 'totp') {
+      result = generateTotpSecret(32);
     }
     setGeneratedSecret(result);
   };
@@ -81,8 +83,8 @@ export const GeneratorPage = () => {
       {/* ─── Main Content ─── */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 space-y-6">
         {/* Mode Selector */}
-        <div className="grid grid-cols-4 gap-2 p-1.5 bg-[#14171D] border border-[#212530] rounded-[6px]">
-          {['password', 'passphrase', 'seed', 'hex'].map(m => (
+        <div className="grid grid-cols-5 gap-2 p-1.5 bg-[#14171D] border border-[#212530] rounded-[6px]">
+          {['password', 'passphrase', 'seed', 'hex', 'totp'].map(m => (
             <button 
               key={m} 
               type="button" 
