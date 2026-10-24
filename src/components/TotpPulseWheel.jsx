@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Copy, Check, Shield } from 'lucide-react';
 import { generateTOTP } from '../services/webCryptoService';
 import toast from 'react-hot-toast';
-export const TotpPulseWheel = ({ secretKey = 'JBSWY3DPEHPK3PXP', size = 'md', showCode = true, inline = false, className = '', }) => {
+export const TotpPulseWheel = ({ secretKey, size = 'md', showCode = true, inline = false, className = '', }) => {
     const [totpData, setTotpData] = useState({
         code: '------',
         secondsRemaining: 30 - (Math.floor(Date.now() / 1000) % 30),

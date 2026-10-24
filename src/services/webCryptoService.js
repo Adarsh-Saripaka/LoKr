@@ -97,12 +97,15 @@ export function calculateEntropy(password) {
 function base32Decode(base32) {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     const clean = (base32 || '').toUpperCase().replace(/[\s=-]/g, '');
+    if (!clean || !/^[A-Z2-7]+$/.test(clean)) {
+        return new Uint8Array();
+    }
+
     let bits = 0;
     let value = 0;
     const bytes = [];
     for (let i = 0; i < clean.length; i++) {
         const val = alphabet.indexOf(clean[i]);
-        if (val === -1) continue;
         value = (value << 5) | val;
         bits += 5;
         if (bits >= 8) {
@@ -117,7 +120,7 @@ function base32Decode(base32) {
  * RFC 6238 TOTP Generator (HMAC-SHA1 based per RFC 6238 and RFC 4226)
  * Returns { code, secondsRemaining, period }
  */
-export async function generateTOTP(secretKey = 'JBSWY3DPEHPK3PXP') {
+export async function generateTOTP(secretKey) {
     const period = 30;
     const epoch = Math.floor(Date.now() / 1000);
     const timeStep = Math.floor(epoch / period);

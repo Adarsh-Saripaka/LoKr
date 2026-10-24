@@ -102,11 +102,13 @@ export const CipherWorkspacePane = ({ cipher, onEdit, onDelete, onToggleFavorite
             </div>)}
         </div>
 
-        {/* TOTP Authenticator if present */}
-        {cipher.totpSecret && (<div className="space-y-1.5">
+        {/* TOTP Authenticator */}
+        <div className="space-y-1.5">
             <span className="text-[10px] uppercase font-mono text-[#8E95A5]">Two-Factor Authenticator</span>
-            <TotpPulseWheel secretKey={cipher.totpSecret}/>
-          </div>)}
+            {cipher.totpSecret
+              ? <TotpPulseWheel secretKey={cipher.totpSecret}/>
+              : <p className="text-xs text-[#8E95A5]">Not configured. Edit this cipher to add the account's authenticator setup key.</p>}
+          </div>
 
         {/* Dynamic Custom Fields */}
         {cipher.customFields && cipher.customFields.length > 0 && (<div className="space-y-3 bg-[#14171D] border border-[#212530] rounded-[8px] p-5">

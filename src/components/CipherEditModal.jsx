@@ -158,8 +158,9 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
 
           {/* TOTP Authenticator Secret */}
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Two-Factor TOTP Secret (Base32 Key)</label>
-            <input type="text" value={totpSecret} onChange={e => setTotpSecret(e.target.value.replace(/\s+/g, '').toUpperCase())} placeholder="e.g. JBSWY3DPEHPK3PXP" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
+            <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Authenticator Setup Key (Base32)</label>
+            <input type="text" value={totpSecret} onChange={e => setTotpSecret(e.target.value.replace(/\s+/g, '').toUpperCase())} placeholder="Paste the setup key from the account's 2FA settings" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
+            <p className="text-[10px] text-[#8E95A5]">Use the authenticator setup key provided by the account when enabling 2FA—not a generated one-time code.</p>
           </div>
 
           {/* Dynamic Custom Fields */}
