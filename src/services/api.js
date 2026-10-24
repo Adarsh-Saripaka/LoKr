@@ -12,7 +12,15 @@ export async function apiRequest(endpoint, options = {}) {
     config.body = JSON.stringify(config.body);
   }
 
-  const res = await fetch(endpoint, config);
+  let res;
+  try {
+    res = await fetch(endpoint, config);
+  } catch (error) {
+    throw new Error(
+      "Unable to reach the LoKr backend. Make sure it is running on port 5000 and PostgreSQL is configured.",
+      { cause: error }
+    );
+  }
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
