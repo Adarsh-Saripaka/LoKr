@@ -35,7 +35,11 @@ export const TotpPulseWheel = ({ secretKey, period: initialPeriod = 30, size = '
     const radius = (dimensions - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference * (1 - progressRatio);
-    const formattedCode = code && code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3, 6)}` : code;
+    const formattedCode = code && code.length === 6 
+        ? `${code.slice(0, 3)} ${code.slice(3, 6)}` 
+        : code && code.length === 8 
+        ? `${code.slice(0, 4)} ${code.slice(4, 8)}` 
+        : code;
     const handleCopy = (e) => {
         e.stopPropagation();
         navigator.clipboard.writeText(code);

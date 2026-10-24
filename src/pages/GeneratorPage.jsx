@@ -21,17 +21,18 @@ export const GeneratorPage = () => {
   );
   const [isCopied, setIsCopied] = useState(false);
 
-  const handleGenerate = () => {
+  const handleGenerate = async (targetMode = mode, targetSeedWords = seedWords) => {
     let result = '';
-    if (mode === 'password') {
+    if (targetMode === 'password') {
       result = generatePassword({ length, uppercase, lowercase, digits, symbols });
-    } else if (mode === 'passphrase') {
+    } else if (targetMode === 'passphrase') {
       result = generatePassphrase(wordCount, separator);
-    } else if (mode === 'seed') {
-      result = generateSeedPhrase(seedWords).join(' ');
-    } else if (mode === 'hex') {
+    } else if (targetMode === 'seed') {
+      const words = await generateSeedPhrase(targetSeedWords);
+      result = words.join(' ');
+    } else if (targetMode === 'hex') {
       result = generateHexKey(32);
-    } else if (mode === 'totp') {
+    } else if (targetMode === 'totp') {
       result = generateTotpSecret(32);
     }
     setGeneratedSecret(result);
@@ -90,7 +91,7 @@ export const GeneratorPage = () => {
               type="button" 
               onClick={() => {
                 setMode(m);
-                setTimeout(handleGenerate, 0);
+                handleGenerate(m);
               }} 
               className={`py-2 text-xs font-mono uppercase rounded-[4px] transition-all cursor-pointer ${
                 mode === m
@@ -273,7 +274,7 @@ export const GeneratorPage = () => {
                   checked={seedWords === 12} 
                   onChange={() => {
                     setSeedWords(12);
-                    handleGenerate();
+                    handleGenerate('seed', 12);
                   }} 
                   className="accent-[#2563EB]"
                 />
@@ -286,7 +287,7 @@ export const GeneratorPage = () => {
                   checked={seedWords === 24} 
                   onChange={() => {
                     setSeedWords(24);
-                    handleGenerate();
+                    handleGenerate('seed', 24);
                   }} 
                   className="accent-[#2563EB]"
                 />

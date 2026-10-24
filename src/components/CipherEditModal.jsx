@@ -19,9 +19,10 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
     const [tagsInput, setTagsInput] = useState(initialCipher?.tags?.join(', ') || '');
     const [isFavorite, setIsFavorite] = useState(initialCipher?.isFavorite || false);
     const [customFields, setCustomFields] = useState(initialCipher?.customFields || []);
-    const handleQuickGenerate = () => {
+    const handleQuickGenerate = async () => {
         if (categoryId === 'crypto') {
-            setPassword(generateSeedPhrase(12).join(' '));
+            const words = await generateSeedPhrase(12);
+            setPassword(words.join(' '));
         }
         else if (categoryId === 'apikeys' || categoryId === 'ssh') {
             setPassword(generateHexKey(32));

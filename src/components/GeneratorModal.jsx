@@ -17,21 +17,22 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
     const [seedWords, setSeedWords] = useState(12);
     const [generatedSecret, setGeneratedSecret] = useState(() => generatePassword({ length: 24, uppercase: true, lowercase: true, digits: true, symbols: true }));
     const [isCopied, setIsCopied] = useState(false);
-    const handleGenerate = () => {
+    const handleGenerate = async (targetMode = mode, targetSeedWords = seedWords) => {
         let result = '';
-        if (mode === 'password') {
+        if (targetMode === 'password') {
             result = generatePassword({ length, uppercase, lowercase, digits, symbols });
         }
-        else if (mode === 'passphrase') {
+        else if (targetMode === 'passphrase') {
             result = generatePassphrase(wordCount, separator);
         }
-        else if (mode === 'seed') {
-            result = generateSeedPhrase(seedWords).join(' ');
+        else if (targetMode === 'seed') {
+            const words = await generateSeedPhrase(targetSeedWords);
+            result = words.join(' ');
         }
-        else if (mode === 'hex') {
+        else if (targetMode === 'hex') {
             result = generateHexKey(32);
         }
-        else if (mode === 'totp') {
+        else if (targetMode === 'totp') {
             result = generateTotpSecret(32);
         }
         setGeneratedSecret(result);
@@ -73,7 +74,7 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
           <div className="grid grid-cols-5 gap-1 p-1 bg-[#08090B] border border-[#212530] rounded-[4px]">
             {['password', 'passphrase', 'seed', 'hex', 'totp'].map(m => (<button key={m} type="button" onClick={() => {
                 setMode(m);
-                setTimeout(handleGenerate, 0);
+                handleGenerate(m);
             }} className={`py-1.5 text-xs font-mono uppercase rounded-[2px] transition-all cursor-pointer ${mode === m
                 ? 'bg-[#2563EB] text-white font-semibold shadow-sm'
                 : 'text-[#8E95A5] hover:text-white'}`}>
@@ -168,14 +169,14 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input type="radio" name="seedWords" checked={seedWords === 12} onChange={() => {
                 setSeedWords(12);
-                handleGenerate();
+                handleGenerate('seed', 12);
             }} className="accent-[#2563EB]"/>
                 <span className="text-white">12 Words (128-bit)</span>
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input type="radio" name="seedWords" checked={seedWords === 24} onChange={() => {
                 setSeedWords(24);
-                handleGenerate();
+                handleGenerate('seed', 24);
             }} className="accent-[#2563EB]"/>
                 <span className="text-white">24 Words (256-bit)</span>
               </label>
