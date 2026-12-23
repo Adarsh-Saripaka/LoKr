@@ -1,20 +1,28 @@
-# environment variables 
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+
+# secrets
 .env
 .env.*
 !.env.example
 
-node_modules
-dist
-dist-ssr
+# archives (your backend.zip contains .env)
+*.zip
+
+# logs and local files
+*.log
 *.local
+.DS_Store
+Thumbs.db
+
+# editors
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
-*.ntvs*
-*.njsproj
 *.sln
 *.sw?
-
-
