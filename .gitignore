@@ -1,25 +1,33 @@
-# dependencies
+# Dependencies: LoKr/node_modules and backend/node_modules
 node_modules/
 
-# build output
+# Vite build output
 dist/
 dist-ssr/
 
-# secrets
+# Secrets: .env and backend/.env
 .env
 .env.*
 !.env.example
 
-# archives (your backend.zip contains .env)
+# Archives: backend.zip contains .env
 *.zip
+*.rar
+*.7z
 
-# logs and local files
+# Exported vault backups and recovery files (never commit these)
+*.lokr
+lokr-backup*.json
+lokr-recovery*
+
+# Logs and local files
 *.log
 *.local
+
+# OS and editor files
 .DS_Store
 Thumbs.db
-
-# editors
+desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
