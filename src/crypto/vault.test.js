@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createVault, unlock, save, changePassword, recover } from './Vault.js';
+import { createVault, unlock, save, changePassword, recover } from './vault.js';
 
 test('vault lifecycle', async () => {
   const a = await createVault('first password 1');
