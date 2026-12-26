@@ -1,11 +1,14 @@
 // Pure crypto: no React, no storage, no network.
 import { argon2id } from 'hash-wasm';
-
+import { blake3 } from '@noble/hashes/blake3.js';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 const b64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const derive = (secret, context) => blake3(secret, {context: enc.encode(context)});
+const recoveryWrapKey = (secret) => aesKey(derive(secret, 'lokr recovery wrapping key'));
+
 
 const aesKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 
@@ -26,7 +29,7 @@ async function passwordKey(password, salt) {
     password: password.normalize('NFKC'), salt,
     memorySize: 65536, iterations: 3, parallelism: 1, hashLength: 32, outputType: 'binary',
   });
-  return aesKey(raw);
+  return aesKey(derive(raw, 'lokr password wrapping key'));
 }
 
 // Wraps the data key (DEK) twice: under the password and under a new recovery key.
@@ -36,7 +39,7 @@ async function wrapDek(dek, password) {
   return {
     salt: b64(salt),
     byPassword: await seal(await passwordKey(password, salt), dek, 'lokr:v2:password'),
-    byRecovery: await seal(await aesKey(recovery), dek, 'lokr:v2:recovery'),
+    byRecovery: await seal(await recoveryWrapKey(recovery), dek, 'lokr:v2:recovery'),
     recoveryKey: b64(recovery),
   };
 }
@@ -70,7 +73,7 @@ export async function changePassword(vault, oldPassword, newPassword) {
 }
 
 export async function recover(vault, oldRecoveryKey, newPassword) {
-  const dek = await open(await aesKey(unb64(oldRecoveryKey.trim())), vault.byRecovery, 'lokr:v2:recovery');
+  const dek = await open(await recoveryWrapKey(unb64(oldRecoveryKey.trim())), vault.byRecovery, 'lokr:v2:recovery');
   const { recoveryKey, ...wrapped } = await wrapDek(dek, newPassword);
   return { ...(await load({ ...vault, ...wrapped }, dek)), recoveryKey };
 }
