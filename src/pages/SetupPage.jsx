@@ -18,41 +18,18 @@ export const SetupPage = () => {
   const [sharesModalOpen, setSharesModalOpen] = useState(false);
   const [generatedShares, setGeneratedShares] = useState([]);
 
-  const handleCompleteSetup = async () => {
-    if (!masterPassword || masterPassword.length < 8) {
-      toast.error('Master passphrase must be at least 8 characters long');
-      return;
-    }
-
+    const handleCompleteSetup = async () => {
     setIsSubmitting(true);
     try {
-      // Calls the real backend /api/auth/setup endpoint via VaultContext
       const res = await setupVault(masterPassword);
-      if (res.success && res.shares) {
-        setGeneratedShares(res.shares);
-        setSharesModalOpen(true);
-        toast.success('Vault initialized: Recovery shares generated.', {
-          style: {
-            background: '#14171D',
-            color: '#22C55E',
-            border: '1px solid #22C55E',
-            fontFamily: 'JetBrains Mono',
-            fontSize: '12px',
-          },
-        });
+      if (res.success) {
+        window.prompt('Save your recovery key', res.recoveryKey);
+        navigate('/vault');
       } else {
-        throw new Error(res.error || 'Failed to initialize vault');
+        throw new Errshowor(res.error || 'Failed to initialize vault');
       }
     } catch (err) {
-      toast.error(err.message || 'Failed to initialize vault', {
-        style: {
-          background: '#14171D',
-          color: '#EF4444',
-          border: '1px solid #EF4444',
-          fontFamily: 'JetBrains Mono',
-          fontSize: '12px',
-        },
-      });
+      toast.error(err.message || 'Failed to initialize vault');
     } finally {
       setIsSubmitting(false);
     }

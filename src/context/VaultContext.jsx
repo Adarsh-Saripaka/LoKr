@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
-import {vault} from "../crypto/vault"
+import {createVault,unlock} from "../crypto/vault"
 import {saveVault,loadVault, deleteVault} from "../services/vaultStore"
 const VaultContext = createContext(null);
 
@@ -85,56 +85,61 @@ export function VaultProvider({ children }) {
   }, [calculateAuditSummary]);
 
   const [vaults, setVaults] = useState([]);
+  const vaultRef = useRef(null);
+  const keyRef = useRef(null);
 
+  const show = useCallback((entries)=>{
+    setCiphers(entries);
+    setAuditSummary(calculateAuditSummary(entries));
+    setPartitions(VAULT_PARTITIONS.map((p)=>({
+      ...p,
+      count: entries.filter((c) => c.partitionId == p.id).length,
+    })));
+  }, [calculateAuditSummary]);
+
+  const open = useCallback(({vault,key,entries})=>{
+    vaultRef.current = vault;
+    keyRef.current = key;
+    show(entries);
+    setIsSetup(true);
+    setIsLocked(false);
+  }, [show]);
   // Initial authentication & setup validation
   const checkStatus = useCallback(async () => {
     try {
-      const res = await apiRequest("/api/auth/status", { method: "GET" });
-      setIsSetup(res.isSetup);
-      setIsLocked(!res.isUnlocked);
-      setVaults(res.vaults || []);
-      if (res.isUnlocked) {
-        await refreshVault();
-      }
+      vaultRef.current = await loadVault();
+      setIsSetup(!!vaultRef.current);
+      setIsLocked(!keyRef.current);
     } catch (err) {
-      console.error("Failed to check auth status:", err);
+      console.error("Failed to read vault:", err);
     } finally {
       setLoading(false);
     }
-  }, [refreshVault]);
+  }, []);
 
   useEffect(() => {
     checkStatus();
   }, [checkStatus]);
 
-  const unlockVault = useCallback(async (masterPassword, vaultId) => {
-    const res = await apiRequest("/api/auth/login", {
-      method: "POST",
-      body: { masterPassword, vaultId },
-    });
-    if (res.success) {
-      setIsLocked(false);
-      await checkStatus();
-      await refreshVault();
+  const unlockVault = useCallback(async (masterPassword) => {
+    try{
+      open(await unlock(await loadVault(), masterPassword))
       return true;
     }
-    return false;
-  }, [checkStatus, refreshVault]);
+    catch {
+      return false;
+    }
+  }, [open]);
 
   const setupVault = useCallback(async (masterPassword) => {
-    const res = await apiRequest("/api/auth/setup", {
-      method: "POST",
-      body: { masterPassword },
-    });
-    if (res.success) {
-      setIsSetup(true);
-      setIsLocked(false);
-      await checkStatus();
-      await refreshVault();
-      return { success: true, shares: res.shares, vaultId: res.vaultId };
+    if (await loadVault()){
+      return {success: false, error: "A vault already exists"};
     }
-    return { success: false, error: res.error };
-  }, [checkStatus, refreshVault]);
+    const result = await createVault(masterPassword);
+    await saveVault(result.vault);
+    open(result);
+    return { success: true, recoveryKey: result.recoveryKey };
+  }, [open]);
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
     const res = await apiRequest("/api/auth/change-password", {
@@ -174,23 +179,11 @@ export function VaultProvider({ children }) {
     return res;
   }, [refreshVault]);
 
-  const lockVault = useCallback(async () => {
-    try {
-      await apiRequest("/api/auth/logout", { method: "POST" });
-    } catch (err) {
-      console.error("Logout error:", err);
-    } finally {
-      setIsLocked(true);
-      setCiphers([]);
-      setVaults((prev) => prev.map((v) => ({ ...v, isUnlocked: false, isActive: false })));
-      try {
-        const res = await apiRequest("/api/auth/status", { method: "GET" });
-        setIsSetup(res.isSetup);
-        setIsLocked(!res.isUnlocked);
-        setVaults(res.vaults || []);
-      } catch (_) {}
-    }
-  }, []);
+  const lockVault = useCallback(() => {
+    keyRef.current = null;
+    show([]);
+    setIsLocked(true);
+  }, [show]);
 
   const resetVault = useCallback(async () => {
     try {
