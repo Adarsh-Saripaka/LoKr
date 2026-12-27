@@ -1,8 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
-import {createVault,unlock} from "../crypto/vault"
-import {saveVault,loadVault, deleteVault} from "../services/vaultStore"
+import { createVault, unlock, save } from "../crypto/vault";
+import { saveVault, loadVault, deleteVault } from "../services/vaultStore";
+
+const scoreOf = (password) => {
+  const { bits, score, crackTime } = calculateEntropy(password);
+  return { securityScore: score, entropyBits: bits, crackTimeText: crackTime };
+};
+
 const VaultContext = createContext(null);
 
 export function VaultProvider({ children }) {
@@ -68,50 +74,45 @@ export function VaultProvider({ children }) {
 
   const [auditSummary, setAuditSummary] = useState(() => calculateAuditSummary([]));
 
-  const refreshVault = useCallback(async () => {
-    try {
-      const data = await apiRequest("/api/vault/ciphers", { method: "GET" });
-      setCiphers(data);
-      setAuditSummary(calculateAuditSummary(data));
-      setPartitions(
-        VAULT_PARTITIONS.map((p) => ({
-          ...p,
-          count: data.filter((c) => c.partitionId === p.id).length,
-        }))
-      );
-    } catch {
-      setIsLocked(true);
-    }
-  }, [calculateAuditSummary]);
-
-  const [vaults, setVaults] = useState([]);
+  // Encrypted vault and unlocked key: memory only, never rendered.
   const vaultRef = useRef(null);
   const keyRef = useRef(null);
 
-  const show = useCallback((entries)=>{
+  const show = useCallback((entries) => {
     setCiphers(entries);
     setAuditSummary(calculateAuditSummary(entries));
-    setPartitions(VAULT_PARTITIONS.map((p)=>({
-      ...p,
-      count: entries.filter((c) => c.partitionId == p.id).length,
-    })));
+    setPartitions(
+      VAULT_PARTITIONS.map((p) => ({
+        ...p,
+        count: entries.filter((c) => c.partitionId === p.id).length,
+      }))
+    );
   }, [calculateAuditSummary]);
 
-  const open = useCallback(({vault,key,entries})=>{
+  // Encrypt, write to disk, and only then update the screen.
+  const persist = useCallback(async (entries) => {
+    if (!keyRef.current) throw new Error("Vault is locked");
+    const next = await save(vaultRef.current, keyRef.current, entries);
+    await saveVault(next);
+    vaultRef.current = next;
+    show(entries);
+  }, [show]);
+
+  const open = useCallback(({ vault, key, entries }) => {
     vaultRef.current = vault;
     keyRef.current = key;
     show(entries);
     setIsSetup(true);
     setIsLocked(false);
   }, [show]);
-  // Initial authentication & setup validation
+
   const checkStatus = useCallback(async () => {
     try {
       vaultRef.current = await loadVault();
       setIsSetup(!!vaultRef.current);
       setIsLocked(!keyRef.current);
     } catch (err) {
-      console.error("Failed to read vault:", err);
+      console.error("Failed to read vault storage:", err);
     } finally {
       setLoading(false);
     }
@@ -121,19 +122,9 @@ export function VaultProvider({ children }) {
     checkStatus();
   }, [checkStatus]);
 
-  const unlockVault = useCallback(async (masterPassword) => {
-    try{
-      open(await unlock(await loadVault(), masterPassword))
-      return true;
-    }
-    catch {
-      return false;
-    }
-  }, [open]);
-
   const setupVault = useCallback(async (masterPassword) => {
-    if (await loadVault()){
-      return {success: false, error: "A vault already exists"};
+    if (await loadVault()) {
+      return { success: false, error: "A vault already exists on this device" };
     }
     const result = await createVault(masterPassword);
     await saveVault(result.vault);
@@ -141,43 +132,14 @@ export function VaultProvider({ children }) {
     return { success: true, recoveryKey: result.recoveryKey };
   }, [open]);
 
-  const changePassword = useCallback(async (currentPassword, newPassword) => {
-    const res = await apiRequest("/api/auth/change-password", {
-      method: "POST",
-      body: { currentPassword, newPassword },
-    });
-    return res;
-  }, []);
-
-  const recoverVault = useCallback(async (shares, newMasterPassword, vaultId) => {
-    const res = await apiRequest("/api/auth/recover", {
-      method: "POST",
-      body: { shares, newMasterPassword, vaultId },
-    });
-    if (res.success) {
-      setIsSetup(true);
-      setIsLocked(false);
-      await checkStatus();
-      await refreshVault();
-      return res;
+  const unlockVault = useCallback(async (masterPassword) => {
+    try {
+      open(await unlock(await loadVault(), masterPassword));
+      return true;
+    } catch {
+      return false;
     }
-    return { success: false, error: res.error };
-  }, [checkStatus, refreshVault]);
-
-  const exportVault = useCallback(async () => {
-    return await apiRequest("/api/vault/export", { method: "GET" });
-  }, []);
-
-  const importVault = useCallback(async (bundle, mac) => {
-    const res = await apiRequest("/api/vault/import", {
-      method: "POST",
-      body: { bundle, mac },
-    });
-    if (res.success) {
-      await refreshVault();
-    }
-    return res;
-  }, [refreshVault]);
+  }, [open]);
 
   const lockVault = useCallback(() => {
     keyRef.current = null;
@@ -185,66 +147,57 @@ export function VaultProvider({ children }) {
     setIsLocked(true);
   }, [show]);
 
+  // Real versions come next.
+  const notYet = useCallback(async () => ({ success: false, error: "Not yet available" }), []);
+  const changePassword = notYet;
+  const recoverVault = notYet;
+  const exportVault = notYet;
+  const importVault = notYet;
+
   const resetVault = useCallback(async () => {
-    try {
-      await apiRequest("/api/auth/logout", { method: "POST" });
-    } catch (_) {}
-    setIsLocked(true);
-    setCiphers([]);
-    setVaults((prev) => prev.map((v) => ({ ...v, isUnlocked: false, isActive: false })));
-    try {
-      const res = await apiRequest("/api/auth/status", { method: "GET" });
-      setIsSetup(res.isSetup);
-      setIsLocked(!res.isUnlocked);
-      setVaults(res.vaults || []);
-    } catch (_) {}
-  }, []);
+    await deleteVault();
+    vaultRef.current = null;
+    lockVault();
+    setIsSetup(false);
+  }, [lockVault]);
 
   const addCipher = useCallback(async (cipherData) => {
-    const { bits, score, crackTime } = calculateEntropy(cipherData.password);
-    const enriched = {
+    const now = new Date().toISOString();
+    const entry = {
+      categoryId: "logins",
+      partitionId: "personal",
       ...cipherData,
-      securityScore: score,
-      entropyBits: bits,
-      crackTimeText: crackTime,
+      ...scoreOf(cipherData.password),
+      id: crypto.randomUUID(),
+      createdAt: now,
+      updatedAt: now,
     };
-    const created = await apiRequest("/api/vault/ciphers", {
-      method: "POST",
-      body: enriched,
-    });
-    await refreshVault();
-    return created;
-  }, [refreshVault]);
+    await persist([...ciphers, entry]);
+    return entry;
+  }, [ciphers, persist]);
 
-  const updateCipher = useCallback(async (id, updates) => {
-    let entropyUpdates = {};
-    if (updates.password) {
-      const calc = calculateEntropy(updates.password);
-      entropyUpdates = {
-        securityScore: calc.score,
-        entropyBits: calc.bits,
-        crackTimeText: calc.crackTime,
-      };
-    }
-    const updated = await apiRequest(`/api/vault/ciphers/${id}`, {
-      method: "PUT",
-      body: { ...updates, ...entropyUpdates },
-    });
-    await refreshVault();
-    return updated;
-  }, [refreshVault]);
+  const changeEntry = useCallback(async (id, updates) => {
+    const next = ciphers.map((c) => (c.id === id ? { ...c, ...updates } : c));
+    await persist(next);
+    return next.find((c) => c.id === id);
+  }, [ciphers, persist]);
 
-  const deleteCipher = useCallback(async (id) => {
-    const res = await apiRequest(`/api/vault/ciphers/${id}`, { method: "DELETE" });
-    await refreshVault();
-    return res.success;
-  }, [refreshVault]);
+  const updateCipher = useCallback((id, updates) => changeEntry(id, {
+    ...updates,
+    ...(updates.password ? scoreOf(updates.password) : {}),
+    updatedAt: new Date().toISOString(),
+  }), [changeEntry]);
 
   const toggleFavorite = useCallback(async (id) => {
-    const res = await apiRequest(`/api/vault/ciphers/${id}/favorite`, { method: "PATCH" });
-    await refreshVault();
-    return res.isFavorite;
-  }, [refreshVault]);
+    const isFavorite = !ciphers.find((c) => c.id === id)?.isFavorite;
+    await changeEntry(id, { isFavorite });
+    return isFavorite;
+  }, [ciphers, changeEntry]);
+
+  const deleteCipher = useCallback(async (id) => {
+    await persist(ciphers.filter((c) => c.id !== id));
+    return true;
+  }, [ciphers, persist]);
 
   // Global Shortcut Ctrl+L / Cmd+L
   useEffect(() => {
@@ -264,7 +217,7 @@ export function VaultProvider({ children }) {
     categories: VAULT_CATEGORIES,
     isLocked,
     isSetup,
-    vaults,
+    vaults: [],
     loading,
     checkStatus,
     lockVault,
@@ -280,7 +233,6 @@ export function VaultProvider({ children }) {
     deleteCipher,
     toggleFavorite,
     auditSummary,
-    refreshVault,
   };
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
