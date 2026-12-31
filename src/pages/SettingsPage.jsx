@@ -100,12 +100,11 @@ export const SettingsPage = () => {
     try {
       const res = await changePassword(cpCurrent, cpNew);
       if (res.success) {
-        setNewShares(res.shares);
-        setShowSharesModal(true);
         setCpCurrent('');
         setCpNew('');
         setCpConfirm('');
-        toast.success('Master password changed. New recovery shares generated!', { style: TOAST_STYLE_SUCCESS });
+        window.prompt('save your recovery key for the vault: ',res.recoveryKey)
+        toast.success('Master password changed. New recovery key generated!', { style: TOAST_STYLE_SUCCESS });
       } else {
         toast.error(res.error || 'Password change failed', { style: TOAST_STYLE_ERROR });
       }
