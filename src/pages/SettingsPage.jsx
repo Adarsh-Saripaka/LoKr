@@ -64,16 +64,19 @@ export const SettingsPage = () => {
     reader.onload = async event => {
       try {
         const parsed = JSON.parse(event.target?.result);
-        const { bundle, mac } = parsed;
-        if (!bundle || !mac) throw new Error('Invalid backup file — missing bundle or MAC');
-        const res = await importVault(bundle, mac);
-        if (res.success) {
-          toast.success(`Imported ${res.count ?? 'all'} encrypted ciphers successfully`, { style: TOAST_STYLE_SUCCESS });
-        } else {
-          toast.error(`Import error: ${res.error}`, { style: TOAST_STYLE_ERROR });
+        const password = window.prompt("Enter the backup file's password: ");
+        if(!password){
+          return;
+        }
+        const res = await importVault(backup,password);
+        if(res.success){
+          toast.success('Imported ${res.count} entries, ',{style: TOAST_STYLE_SUCCESS});
+        }
+        else{
+          toast.error(res.error, {style: TOAST_STYLE_ERROR});
         }
       } catch (err) {
-        toast.error(`Import parse error: ${err.message}`, { style: TOAST_STYLE_ERROR });
+        toast.error(`Cannot read backup: ${err.message}`, { style: TOAST_STYLE_ERROR });
       }
     };
     reader.readAsText(file);

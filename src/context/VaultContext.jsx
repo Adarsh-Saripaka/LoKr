@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
-import { createVault, unlock, save,  reWrapPassword } from "../crypto/vault";
+import { createVault, unlock, save, reWrapPassword } from "../crypto/vault";
 import { saveVault, loadVault, deleteVault } from "../services/vaultStore";
 
 const scoreOf = (password) => {
@@ -163,9 +163,27 @@ export function VaultProvider({ children }) {
       return { success: false, error };
     }
   }, []);
+
   const recoverVault = notYet;
-  const exportVault = notYet;
-  const importVault = notYet;
+
+  const exportVault = useCallback(() => {
+    return loadVault();
+  }, []);
+
+  const importVault = useCallback(async (backup, password) => {
+    try {
+      const result = await unlock(backup, password);
+      await saveVault(backup);
+      open(result);
+      return { success: true, count: result.entries.length };
+    } catch (err) {
+      const error =
+        err.name === "OperationError"
+          ? "Backup password is wrong"
+          : "Backup file is invalid or damaged";
+      return { success: false, error };
+    }
+  }, [open]);
 
   const resetVault = useCallback(async () => {
     await deleteVault();
