@@ -67,7 +67,7 @@ export const unlock = async (vault, password) => load(vault, await dekFromPasswo
 export const save = async (vault, key, entries) =>
   ({ ...vault, data: await seal(key, enc.encode(JSON.stringify(entries)), 'lokr:v2:data') });
 
-export async function changePassword(vault, oldPassword, newPassword) {
+export async function reWrapPassword(vault, oldPassword, newPassword) {
   const { recoveryKey, ...wrapped } = await wrapDek(await dekFromPassword(vault, oldPassword), newPassword);
   return { vault: { ...vault, ...wrapped }, recoveryKey };
 }

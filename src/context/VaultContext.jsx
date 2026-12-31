@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
-import { createVault, unlock, save } from "../crypto/vault";
+import { createVault, unlock, save, reWrapPassword } from "../crypto/vault";
 import { saveVault, loadVault, deleteVault } from "../services/vaultStore";
 
 const scoreOf = (password) => {
@@ -149,7 +149,28 @@ export function VaultProvider({ children }) {
 
   // Real versions come next.
   const notYet = useCallback(async () => ({ success: false, error: "Not yet available" }), []);
-  const changePassword = notYet;
+  const changePassword = useCallback( async (currentPassword, newPassword)=>{
+      try{
+        const stored = await(loadVault())
+        if(!stored){
+          return{success: false , error: 'Vault not found in storage.'};
+        }
+        const result = await reWrapPassword(stored, currentPassword, newPassword);
+        await saveVault(result.vault);
+        vaultRef.current = result.vault;
+        return{
+          success: true,
+          recoveryKey: result.recoveryKey,
+        };
+      }
+
+        catch{
+          return{
+            success:false,
+            error: err instanceof Error ? err.message: 'Failed to change password',
+          };
+        }
+  }, []);
   const recoverVault = notYet;
   const exportVault = notYet;
   const importVault = notYet;
