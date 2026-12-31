@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants";
 import { calculateEntropy } from "../services/webCryptoService";
-import { createVault, unlock, save, changePassword as reWrapPassword } from "../crypto/vault";
+import { createVault, unlock, save,  reWrapPassword } from "../crypto/vault";
 import { saveVault, loadVault, deleteVault } from "../services/vaultStore";
 
 const scoreOf = (password) => {
