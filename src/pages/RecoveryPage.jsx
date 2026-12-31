@@ -19,46 +19,18 @@ export const RecoveryPage = () => {
   const [newRotatedShares, setNewRotatedShares] = useState([]);
   const [sharesModalOpen, setSharesModalOpen] = useState(false);
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const text = event.target?.result;
-        const parsed = JSON.parse(text);
-        const sharesArray = Array.isArray(parsed) ? parsed : (parsed.shares || []);
-        if (sharesArray.length >= 2) {
-          setSharesJsonText(JSON.stringify(sharesArray, null, 2));
-          toast.success(`Loaded ${sharesArray.length} recovery shares from file`);
-        } else {
-          toast.error('Invalid recovery file: at least 2 shares required');
-        }
-      } catch (err) {
-        toast.error('Could not parse JSON recovery file');
-      }
-    };
-    reader.readAsText(file);
+    setSharesJsonText((await file.text()).trim());
   };
 
   const handleRecover = async (e) => {
     e.preventDefault();
-
-    if (!sharesJsonText.trim()) {
-      toast.error('Please provide at least 2 recovery shares');
-      return;
-    }
-
-    let parsedShares;
-    try {
-      const parsed = JSON.parse(sharesJsonText);
-      parsedShares = Array.isArray(parsed) ? parsed : (parsed.shares || []);
-      if (!Array.isArray(parsedShares) || parsedShares.length < 2) {
-        throw new Error('At least 2 shares required');
-      }
-    } catch (err) {
-      toast.error('Invalid shares format. Must contain an array of at least 2 shares.');
+    const key = sharesJsonText.trim();
+    if (!key) {
+      toast.error('Recovery key is empty');
       return;
     }
 
@@ -74,11 +46,10 @@ export const RecoveryPage = () => {
 
     setIsRecovering(true);
     try {
-      const res = await recoverVault(parsedShares, newMasterPassword);
-      if (res.success && res.shares) {
-        setNewRotatedShares(res.shares);
-        setSharesModalOpen(true);
-        toast.success('Vault reconstructed! New recovery shares generated.', {
+      const res = await recoverVault(key, newMasterPassword);
+      if (res.success) {
+        window.prompt('Your new recovery key is:', res.recoveryKey);
+        toast.success('Vault reconstructed! New recovery key generated.', {
           style: {
             background: '#14171D',
             color: '#22C55E',
@@ -87,8 +58,9 @@ export const RecoveryPage = () => {
             fontSize: '12px',
           },
         });
+        navigate('/vault');
       } else {
-        throw new Error(res.error || 'Recovery failed — invalid or mismatched shares');
+        throw new Error(res.error || 'Recovery failed — invalid recovery key');
       }
     } catch (err) {
       toast.error(err.message || 'Recovery failed', {
@@ -167,7 +139,7 @@ export const RecoveryPage = () => {
               <label className="flex items-center gap-1.5 text-[#2563EB] hover:text-[#60A5FA] cursor-pointer transition-colors">
                 <Upload className="w-3.5 h-3.5" />
                 <span>LOAD SHARES FILE</span>
-                <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
+                <input type="file" accept=".txt" onChange={handleFileUpload} className="hidden" />
               </label>
             </div>
 

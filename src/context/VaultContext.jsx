@@ -3,6 +3,7 @@ import { VAULT_CATEGORIES, VAULT_PARTITIONS } from "../constants/vaultConstants"
 import { calculateEntropy } from "../services/webCryptoService";
 import { createVault, unlock, save, reWrapPassword } from "../crypto/vault";
 import { saveVault, loadVault, deleteVault } from "../services/vaultStore";
+import {recover} from "../crypto/vault";
 
 const scoreOf = (password) => {
   const { bits, score, crackTime } = calculateEntropy(password);
@@ -164,11 +165,25 @@ export function VaultProvider({ children }) {
     }
   }, []);
 
-  const recoverVault = notYet;
 
   const exportVault = useCallback(() => {
     return loadVault();
   }, []);
+
+  const recoverVault = useCallback(async (recoveryKey, newPassword)=>{
+    try{
+      const vault = await loadVault();
+      const result = await recover(vault,recoveryKey,newPassword);
+      await saveVault(result.vault);
+      open(result);
+      return {success: true, recoveryKey: result.recoveryKey}
+    }
+    catch(err){
+      const error = "Recovery Key failed you have wrong shares"
+      return{success:false, error};
+    }
+  }, [open]);
+
 
   const importVault = useCallback(async (backup, password) => {
     try {
