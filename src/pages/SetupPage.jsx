@@ -19,6 +19,10 @@ export const SetupPage = () => {
   const [generatedShares, setGeneratedShares] = useState([]);
 
     const handleCompleteSetup = async () => {
+    if (masterPassword.length < 12) {
+      toast.error('Master password must be at least 12 characters');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const res = await setupVault(masterPassword);
@@ -26,7 +30,7 @@ export const SetupPage = () => {
         window.prompt('Save your recovery key', res.recoveryKey);
         navigate('/vault');
       } else {
-        throw new Errshowor(res.error || 'Failed to initialize vault');
+        throw new Error(res.error || 'Failed to initialize vault');
       }
     } catch (err) {
       toast.error(err.message || 'Failed to initialize vault');

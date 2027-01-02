@@ -34,8 +34,8 @@ export const RecoveryPage = () => {
       return;
     }
 
-    if (!newMasterPassword || newMasterPassword.length < 8) {
-      toast.error('New master passphrase must be at least 8 characters long');
+    if (!newMasterPassword || newMasterPassword.length < 12) {
+      toast.error('New master passphrase must be at least 12 characters long');
       return;
     }
 
