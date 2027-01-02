@@ -5,6 +5,7 @@ import { generatePassword } from '../services/webCryptoService';
 import { useVault } from '../context/VaultContext';
 import { EntropyMeter } from '../components/EntropyMeter';
 import toast from 'react-hot-toast';
+import { downloadShares } from '../recovery/downloadShares';
 
 export const SetupPage = () => {
   const navigate = useNavigate();
@@ -14,6 +15,8 @@ export const SetupPage = () => {
     generatePassword({ length: 28, symbols: true, digits: true })
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [shareCount, setShareCount] = useState(3);
+  const [threshold, setThreshold] = useState(2);
 
   const handleCompleteSetup = async () => {
     if (masterPassword.length < 12) {
@@ -24,7 +27,13 @@ export const SetupPage = () => {
     try {
       const res = await setupVault(masterPassword);
       if (res.success) {
-        window.prompt('Save your recovery key', res.recoveryKey);
+        try {
+          await downloadShares(res.recoveryKey, shareCount, threshold);
+          toast.success(`${shareCount} share files downloaded. Store them in separate places.`);
+        } catch {
+          // The vault already exists, so the user must still get a way to recover it.
+          window.prompt('Could not create shares. Save your recovery key', res.recoveryKey);
+        }
         navigate('/vault');
       } else {
         throw new Error(res.error || 'Failed to initialize vault');
@@ -104,14 +113,40 @@ export const SetupPage = () => {
             <EntropyMeter password={masterPassword} />
           </div>
 
-          <div className="p-3 bg-[#08090B] border border-[#212530] rounded-[6px] space-y-1 text-xs text-[#8E95A5]">
+          <div className="p-3 bg-[#08090B] border border-[#212530] rounded-[6px] space-y-2 text-xs text-[#8E95A5]">
             <div className="flex items-center gap-2 text-white font-semibold">
               <KeyRound className="w-4 h-4 text-[#2563EB]" />
-              <span>Recovery Key</span>
+              <span>Recovery Shares</span>
             </div>
             <p className="text-[11px] leading-relaxed">
-              You will be shown one recovery key, only once. Save it somewhere safe. It is the only way back in if you forget your passphrase.
+              Your recovery key is split into share files. Any {threshold} of {shareCount} can restore access, so store them in separate places.
             </p>
+            <div className="flex gap-4">
+              <label className="flex items-center gap-2">
+                Total shares
+                <select
+                  value={shareCount}
+                  onChange={(e) => {
+                    const total = Number(e.target.value);
+                    setShareCount(total);
+                    setThreshold((t) => Math.min(t, total));
+                  }}
+                  className="bg-[#14171D] border border-[#212530] rounded-[4px] px-2 py-1 text-white"
+                >
+                  {[2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                Needed to recover
+                <select
+                  value={threshold}
+                  onChange={(e) => setThreshold(Number(e.target.value))}
+                  className="bg-[#14171D] border border-[#212530] rounded-[4px] px-2 py-1 text-white"
+                >
+                  {[2, 3, 4, 5].filter((v) => v <= shareCount).map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
 
           <button
