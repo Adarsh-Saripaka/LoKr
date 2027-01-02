@@ -245,6 +245,29 @@ export function VaultProvider({ children }) {
     return true;
   }, [ciphers, persist]);
 
+
+  useEffect (() =>{
+    if (isLocked){
+      return;
+    }
+    let timerId;
+    const restartTimer = () => {
+      clearTimeout(timerId)
+      timerId = setTimeout(()=>{
+        lockVault();
+      },300000)
+    }
+    const events = ['mousemove','mousedown','scroll','keydown','touchstart']
+    events.forEach((event) => window.addEventListener(event,restartTimer));
+    restartTimer();
+
+
+    return ()=>{
+      clearTimeout(timerId);
+      events.forEach((event) =>  window.removeEventListener(event,restartTimer));
+    };
+  },[isLocked,lockVault])
+  
   // Global Shortcut Ctrl+L / Cmd+L
   useEffect(() => {
     const handleKey = (e) => {
