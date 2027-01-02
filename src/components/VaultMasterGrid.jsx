@@ -5,7 +5,6 @@ import { VaultFeedPane } from './VaultFeedPane';
 import { CipherWorkspacePane } from './CipherWorkspacePane';
 import { CipherEditModal } from './CipherEditModal';
 import { GeneratorModal } from './GeneratorModal';
-import { AutoLockOverlay } from './AutoLockOverlay';
 import toast from 'react-hot-toast';
 export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, activeCategory, onSelectCategory, filterFavorites, onToggleFavorites, onAddCipher, onUpdateCipher, onDeleteCipher, onToggleFavorite, onLockVault, isLocked, onUnlock, onOpenAuditPage, onOpenSettingsPage, auditScore = 96, }) => {
     const [selectedCipherId, setSelectedCipherId] = useState(ciphers.length > 0 ? ciphers[0].id : null);
@@ -188,8 +187,5 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
 
       {/* ─── Entropy Generator Modal ─── */}
       <GeneratorModal isOpen={isGeneratorModalOpen} onClose={() => setIsGeneratorModalOpen(false)}/>
-
-      {/* ─── Auto-Lock Security Screen ─── */}
-      <AutoLockOverlay isLocked={isLocked} onUnlock={onUnlock}/>
     </div>);
 };

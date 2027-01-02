@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Lock, KeyRound, ArrowRight, Eye, EyeOff, ShieldAlert, Loader2, ArrowLeft } from 'lucide-react';
+import { Lock, ArrowRight, Eye, EyeOff, ShieldAlert, Loader2, ArrowLeft } from 'lucide-react';
 import { useVault } from '../context/VaultContext';
 import toast from 'react-hot-toast';
 
@@ -10,17 +10,17 @@ export const UnlockPage = () => {
   const [passphrase, setPassphrase] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isDeriving, setIsDeriving] = useState(false);
-  const [derivationStage, setDerivationStage] = useState('DERIVING K_MASTER (ARGON2ID 256 MiB)...');
+  const [derivationStage, setDerivationStage] = useState('DERIVING KEY (ARGON2ID 64 MiB)...');
 
   const handleUnlock = async (e) => {
     e.preventDefault();
     if (!passphrase.trim()) return;
 
     setIsDeriving(true);
-    setDerivationStage('COMPUTING ARGON2ID MEMORY MATRIX (256 MiB, 4 PASSES)...');
+    setDerivationStage('RUNNING ARGON2ID (64 MiB, 3 PASSES)...');
 
     const timer = setTimeout(() => {
-      setDerivationStage('DERIVING BLAKE3 SUBKEYS & UNWRAPPING DEK VIA ASCON-128a...');
+      setDerivationStage('DERIVING BLAKE3 KEY & UNWRAPPING DEK VIA AES-256-GCM...');
     }, 400);
 
     try {
@@ -63,30 +63,6 @@ export const UnlockPage = () => {
     }
   };
 
-  const handleHardwareUnlock = async () => {
-    if (window.PublicKeyCredential) {
-      toast.error('Hardware Enclave / FIDO2 token is not registered for this vault. Please authenticate with your Master Passphrase or recover via shares.', {
-        style: {
-          background: '#14171D',
-          color: '#EAB308',
-          border: '1px solid #EAB308',
-          fontFamily: 'JetBrains Mono',
-          fontSize: '12px',
-        },
-      });
-    } else {
-      toast.error('WebAuthn / FIDO2 hardware enclave is not supported in this browser.', {
-        style: {
-          background: '#14171D',
-          color: '#EF4444',
-          border: '1px solid #EF4444',
-          fontFamily: 'JetBrains Mono',
-          fontSize: '12px',
-        },
-      });
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#08090B] text-[#F1F3F7] font-sans antialiased flex flex-col justify-center items-center p-4">
       {/* Top back button */}
@@ -110,7 +86,7 @@ export const UnlockPage = () => {
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Unlock Sovereign Vault</h1>
           <p className="text-xs text-[#8E95A5]">
-            Argon2id Key Derivation (256 MiB RAM, 4 passes) & ASCON-128a Decryption.
+            Argon2id (64 MiB, 3 passes) and AES-256-GCM decryption.
           </p>
         </div>
 
@@ -119,7 +95,7 @@ export const UnlockPage = () => {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[10px] uppercase font-mono text-[#8E95A5]">
               <span>MASTER ENCLAVE PASSPHRASE</span>
-              <span className="text-[#2563EB]">ZERO-KNOWLEDGE</span>
+              <span className="text-[#2563EB]">LOCAL ONLY</span>
             </div>
 
             <div className="relative">
@@ -173,17 +149,8 @@ export const UnlockPage = () => {
           </button>
         </form>
 
-        {/* Alternate Hardware Enclave Unlock */}
-        <div className="pt-4 border-t border-[#212530] space-y-3">
-          <button
-            type="button"
-            onClick={handleHardwareUnlock}
-            className="w-full py-2.5 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] text-white hover:text-[#2563EB] text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <KeyRound className="w-4 h-4 text-[#2563EB]" />
-            <span>AUTHENTICATE VIA FIDO2 / YUBIKEY</span>
-          </button>
-
+        {/* Recovery and navigation */}
+        <div className="pt-4 border-t border-[#212530]">
           <div className="flex flex-col gap-2 pt-2 text-center text-xs font-mono">
             <button
               type="button"
@@ -191,7 +158,7 @@ export const UnlockPage = () => {
               className="text-[#3B82F6] hover:text-[#60A5FA] hover:underline cursor-pointer flex items-center justify-center gap-1.5"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Forgot Master Passphrase? Recover Vault via Shares</span>
+              <span>Forgot Master Passphrase? Use Recovery Key</span>
             </button>
 
             <div className="flex items-center justify-between text-[11px] text-[#8E95A5] pt-2 border-t border-[#212530]">
@@ -216,4 +183,3 @@ export const UnlockPage = () => {
     </div>
   );
 };
-

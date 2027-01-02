@@ -1,10 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowLeft, Download, Upload, Cpu, AlertTriangle, KeyRound, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Download, Upload, AlertTriangle, KeyRound, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useVault } from '../hooks/useVault';
-import { HardwareEnclaveBadge } from '../components/HardwareEnclaveBadge';
-import { StatusPill } from '../components/StatusPill';
-import { RecoverySharesModal } from '../components/RecoverySharesModal';
 import toast from 'react-hot-toast';
 
 const TOAST_STYLE_SUCCESS = {
@@ -21,9 +18,6 @@ export const SettingsPage = () => {
   const { exportVault, importVault, resetVault, changePassword } = useVault();
   const fileInputRef = useRef(null);
 
-  const [autoLockMinutes, setAutoLockMinutes] = useState('5');
-  const [clipboardTimeout, setClipboardTimeout] = useState('30');
-
   // Change-password state
   const [cpCurrent, setCpCurrent] = useState('');
   const [cpNew, setCpNew] = useState('');
@@ -31,9 +25,6 @@ export const SettingsPage = () => {
   const [cpShowCurrent, setCpShowCurrent] = useState(false);
   const [cpShowNew, setCpShowNew] = useState(false);
   const [cpLoading, setCpLoading] = useState(false);
-  const [newShares, setNewShares] = useState(null);
-  const [showSharesModal, setShowSharesModal] = useState(false);
-
   // Export
   const handleExport = async () => {
     try {
@@ -61,19 +52,16 @@ export const SettingsPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async event => {
+    reader.onload = async (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result);
-        const password = window.prompt("Enter the backup file's password: ");
-        if(!password){
-          return;
-        }
-        const res = await importVault(backup,password);
-        if(res.success){
-          toast.success('Imported ${res.count} entries, ',{style: TOAST_STYLE_SUCCESS});
-        }
-        else{
-          toast.error(res.error, {style: TOAST_STYLE_ERROR});
+        const backup = JSON.parse(event.target?.result);
+        const password = window.prompt("Enter the backup file's password:");
+        if (!password) return;
+        const res = await importVault(backup, password);
+        if (res.success) {
+          toast.success(`Imported ${res.count} entries`, { style: TOAST_STYLE_SUCCESS });
+        } else {
+          toast.error(res.error, { style: TOAST_STYLE_ERROR });
         }
       } catch (err) {
         toast.error(`Cannot read backup: ${err.message}`, { style: TOAST_STYLE_ERROR });
@@ -106,7 +94,7 @@ export const SettingsPage = () => {
         setCpCurrent('');
         setCpNew('');
         setCpConfirm('');
-        window.prompt('save your recovery key for the vault: ',res.recoveryKey)
+        window.prompt('Save your new recovery key:', res.recoveryKey);
         toast.success('Master password changed. New recovery key generated!', { style: TOAST_STYLE_SUCCESS });
       } else {
         toast.error(res.error || 'Password change failed', { style: TOAST_STYLE_ERROR });
@@ -119,9 +107,9 @@ export const SettingsPage = () => {
   };
 
   // Panic zeroize
-  const handlePanicZeroize = () => {
+  const handlePanicZeroize = async () => {
     if (window.confirm('⚠️ PANIC ZEROIZATION TRIGGERED!\n\nThis will immediately wipe all in-memory cryptographic keys and permanently purge local encrypted vault storage.\n\nAre you absolutely sure?')) {
-      resetVault();
+      await resetVault();
       toast.success('All local storage zeroized and memory wiped.', { style: TOAST_STYLE_ERROR });
       navigate('/');
     }
@@ -159,28 +147,6 @@ export const SettingsPage = () => {
       {/* ─── Main Content ─── */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 space-y-8">
 
-        {/* Hardware Enclave & WebAuthn */}
-        <div className="p-6 bg-[#14171D] border border-[#212530] rounded-[8px] space-y-4 shadow-lg">
-          <div className="flex items-center justify-between border-b border-[#212530] pb-3">
-            <div className="flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-[#2563EB]"/>
-              <h2 className="text-sm font-semibold text-white">Hardware Enclave & WebAuthn Attestation</h2>
-            </div>
-            <StatusPill variant="enclave" label="ACTIVE HARDWARE ENCLAVE"/>
-          </div>
-          <p className="text-xs text-[#8E95A5] leading-relaxed">
-            Hardware enclaves bind your cryptographic root-of-trust to local secure elements (YubiKey 5 FIDO2, Apple Secure Enclave, or Windows Hello TPM).
-          </p>
-          <HardwareEnclaveBadge />
-          <div className="flex items-center justify-between pt-2">
-            <button type="button" onClick={() => {
-              toast.success('Hardware Enclave token verified with active FIDO2 biometric prompt', { style: TOAST_STYLE_SUCCESS });
-            }} className="px-4 py-2 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] text-[#2563EB] text-xs font-mono rounded-[4px] transition-colors cursor-pointer">
-              TEST HARDWARE ATTESTATION
-            </button>
-          </div>
-        </div>
-
         {/* Change Master Password */}
         <div className="p-6 bg-[#14171D] border border-[#212530] rounded-[8px] space-y-4">
           <div className="flex items-center gap-2 border-b border-[#212530] pb-3">
@@ -188,8 +154,8 @@ export const SettingsPage = () => {
             <h2 className="text-sm font-semibold text-white">Change Master Password</h2>
           </div>
           <p className="text-xs text-[#8E95A5] leading-relaxed">
-            Changing the master password re-derives all cryptographic keys and rotates recovery shares.
-            Your old recovery shares will be permanently invalidated.
+            Changing the master password re-wraps your data key and issues a new recovery key.
+            The old recovery key stops working on this vault.
           </p>
           <form onSubmit={handleChangePassword} className="space-y-3">
             {/* Current password */}
@@ -245,37 +211,9 @@ export const SettingsPage = () => {
               disabled={cpLoading}
               className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-semibold font-mono rounded-[4px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              {cpLoading ? <><RefreshCw className="w-3.5 h-3.5 animate-spin"/>ROTATING KEYS…</> : 'CHANGE MASTER PASSWORD & ROTATE SHARES'}
+              {cpLoading ? <><RefreshCw className="w-3.5 h-3.5 animate-spin"/>ROTATING KEYS…</> : 'CHANGE MASTER PASSWORD'}
             </button>
           </form>
-        </div>
-
-        {/* Security Automation Timers */}
-        <div className="p-6 bg-[#14171D] border border-[#212530] rounded-[8px] space-y-4">
-          <div className="text-[10px] uppercase font-mono text-[#8E95A5] border-b border-[#212530] pb-2">
-            Security Automation & Auto-Lock
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Inactivity Auto-Lock Duration</label>
-              <select value={autoLockMinutes} onChange={e => setAutoLockMinutes(e.target.value)} className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none">
-                <option value="1">1 Minute (Ultra High Security)</option>
-                <option value="5">5 Minutes (Recommended)</option>
-                <option value="15">15 Minutes</option>
-                <option value="30">30 Minutes</option>
-                <option value="0">Never (Air-gapped use only)</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Clipboard Secret Purge Timer</label>
-              <select value={clipboardTimeout} onChange={e => setClipboardTimeout(e.target.value)} className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none">
-                <option value="15">15 Seconds (Rapid Purge)</option>
-                <option value="30">30 Seconds (Recommended)</option>
-                <option value="60">60 Seconds</option>
-                <option value="0">Do Not Auto-Purge</option>
-              </select>
-            </div>
-          </div>
         </div>
 
         {/* Encrypted Backup & Migration */}
@@ -284,8 +222,8 @@ export const SettingsPage = () => {
             Encrypted Vault Backups & Zero-Lockin Portability
           </div>
           <p className="text-xs text-[#8E95A5] leading-relaxed">
-            Export an ASCON-128a encrypted JSON container with BLAKE3 MAC covering all partition metadata and credentials.
-            The vault must be unlocked to export or import.
+            Export your vault as an AES-256-GCM encrypted JSON file.
+            A backup opens with the password you had when you exported it.
           </p>
           <div className="flex flex-col sm:flex-row items-center gap-4 pt-2">
             <button type="button" onClick={handleExport} className="w-full sm:w-auto px-4 py-2 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] text-white hover:text-[#2563EB] text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 transition-all cursor-pointer">
@@ -321,16 +259,6 @@ export const SettingsPage = () => {
         </div>
       </main>
 
-      {/* Recovery Shares Modal — shown after password change */}
-      {showSharesModal && newShares && (
-        <RecoverySharesModal
-          isOpen={showSharesModal}
-          shares={newShares}
-          onClose={() => { setShowSharesModal(false); setNewShares(null); }}
-          title="New Recovery Shares (Password Change)"
-          subtitle="Your old recovery shares are now permanently invalid. Store these new shares securely."
-        />
-      )}
     </div>
   );
 };
