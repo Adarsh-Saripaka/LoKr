@@ -74,6 +74,11 @@ export async function reWrapPassword(vault, oldPassword, newPassword) {
 
 export async function recover(vault, oldRecoveryKey, newPassword) {
   const dek = await open(await recoveryWrapKey(unb64(oldRecoveryKey.trim())), vault.byRecovery, 'lokr:v2:recovery');
-  const { recoveryKey, ...wrapped } = await wrapDek(dek, newPassword);
-  return { ...(await load({ ...vault, ...wrapped }, dek)), recoveryKey };
+  const {entries} = await load(vault,dek)
+  return createVault(newPassword,entries);
+}
+
+export async function changePassword(vault, oldPassword, newPassword){
+  const {entries} = await unlock(vault,oldPassword);
+  return createVault(newPassword,entries);
 }

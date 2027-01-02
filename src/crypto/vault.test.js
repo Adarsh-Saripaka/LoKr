@@ -17,6 +17,10 @@ test('vault lifecycle', async () => {
 
   const changed = await changePassword(v1, 'first password 1', 'second password 2');
   await assert.rejects(unlock(changed.vault, 'first password 1'));
+  await assert.rejects(
+    unlock({ ...changed.vault, byPassword: v1.byPassword, salt: v1.salt }, 'first password 1'),
+    'old vault key cannot open new data'
+  );
   await assert.rejects(recover(changed.vault, a.recoveryKey, 'x'.repeat(12)), 'old recovery key dead');
 
   const r = await recover(changed.vault, changed.recoveryKey, 'third password 3');

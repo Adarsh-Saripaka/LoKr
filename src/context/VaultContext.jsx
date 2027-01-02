@@ -129,6 +129,7 @@ export function VaultProvider({ children }) {
     }
     const result = await createVault(masterPassword);
     await saveVault(result.vault);
+    navigator.storage?.persist?.()
     open(result);
     return { success: true, recoveryKey: result.recoveryKey };
   }, [open]);
@@ -156,7 +157,7 @@ export function VaultProvider({ children }) {
       if (!stored) return { success: false, error: "No vault found on this device" };
       const result = await reWrapPassword(stored, currentPassword, newPassword);
       await saveVault(result.vault);
-      vaultRef.current = result.vault;
+      vaultRef.current = result.vault;keyRef.current = result.key;
       return { success: true, recoveryKey: result.recoveryKey };
     } catch (err) {
       // AES-GCM throws OperationError when the current password is wrong.

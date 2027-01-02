@@ -26,6 +26,10 @@ export const SettingsPage = () => {
   const [cpShowCurrent, setCpShowCurrent] = useState(false);
   const [cpShowNew, setCpShowNew] = useState(false);
   const [cpLoading, setCpLoading] = useState(false);
+
+  // Import backup state
+  const [backupPassword, setBackupPassword] = useState('');
+
   // Export
   const handleExport = async () => {
     try {
@@ -52,13 +56,16 @@ export const SettingsPage = () => {
   const handleImport = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!backupPassword) {
+      toast.error('Enter the backup file password before importing', { style: TOAST_STYLE_ERROR });
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
         const backup = JSON.parse(event.target?.result);
-        const password = window.prompt("Enter the backup file's password:");
-        if (!password) return;
-        const res = await importVault(backup, password);
+        const res = await importVault(backup, backupPassword);
         if (res.success) {
           toast.success(`Imported ${res.count} entries`, { style: TOAST_STYLE_SUCCESS });
         } else {
@@ -66,6 +73,8 @@ export const SettingsPage = () => {
         }
       } catch (err) {
         toast.error(`Cannot read backup: ${err.message}`, { style: TOAST_STYLE_ERROR });
+      } finally {
+        setBackupPassword('');
       }
     };
     reader.readAsText(file);
@@ -236,9 +245,23 @@ export const SettingsPage = () => {
               <Download className="w-4 h-4 text-[#2563EB]"/>
               <span>EXPORT ENCRYPTED JSON BACKUP</span>
             </button>
+            <input
+              type="password"
+              value={backupPassword}
+              onChange={(e) => setBackupPassword(e.target.value)}
+              placeholder="Backup file password"
+              autoComplete="off"
+              className="w-full sm:w-56 px-3 py-2 bg-[#08090B] border border-[#212530] focus:border-[#2563EB] text-xs font-mono text-white rounded-[4px] outline-none transition-colors"
+            />
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                if (!backupPassword) {
+                  toast.error('Enter the backup file password before importing', { style: TOAST_STYLE_ERROR });
+                  return;
+                }
+                fileInputRef.current?.click();
+              }}
               className="w-full sm:w-auto px-4 py-2 bg-[#08090B] border border-[#212530] hover:border-[#2563EB] text-white hover:text-[#2563EB] text-xs font-mono rounded-[4px] flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <Upload className="w-4 h-4 text-[#3B82F6]"/>
