@@ -118,8 +118,8 @@ export const LandingPage = () => {
       ? [{
           id: 'primary-local-vault',
           name: 'Primary Device Vault',
-          cipher: 'ASCON-128a AEAD',
-          kdf: 'Argon2id (256 MiB RAM, 4 Passes)',
+          cipher: 'AES-256-GCM',
+          kdf: 'Argon2id (64 MiB, 3 passes)',
           createdAt: null,
           isUnlocked: isUnlocked
         }]
@@ -170,7 +170,7 @@ export const LandingPage = () => {
       <section className="pt-16 pb-12 text-center px-6 max-w-3xl mx-auto space-y-6">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#14171D] border border-[#212530] text-[#8E95A5] text-xs">
           <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-          <span>Stored only on your device — 100% offline & encrypted</span>
+          <span>Stored only on your device — encrypted, no cloud</span>
         </div>
 
         <h1 className="text-4xl sm:text-5xl font-semibold text-white tracking-tight leading-tight">
@@ -249,7 +249,7 @@ export const LandingPage = () => {
                               {vault.name || 'Primary Device Vault'}
                             </h3>
                             <span className="text-[10px] font-mono text-[#8E95A5]">
-                              LOCAL STORAGE ENCLAVE
+                              ON THIS DEVICE
                             </span>
                           </div>
                         </div>
@@ -269,11 +269,11 @@ export const LandingPage = () => {
                       <div className="p-3 bg-[#08090B] rounded-[6px] border border-[#1C2028] space-y-1.5 text-xs">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-[#8E95A5]">Encryption:</span>
-                          <span className="text-white font-mono">{vault.cipher || 'ASCON-128a AEAD'}</span>
+                          <span className="text-white font-mono">{vault.cipher || 'AES-256-GCM'}</span>
                         </div>
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-[#8E95A5]">Key Derivation:</span>
-                          <span className="text-white font-mono">Argon2id (256 MiB)</span>
+                          <span className="text-white font-mono">Argon2id (64 MiB)</span>
                         </div>
                         {vault.createdAt && (
                           <div className="flex items-center justify-between text-[11px] text-[#8E95A5]">
@@ -414,7 +414,7 @@ export const LandingPage = () => {
             <div>
               <h3 className="text-sm font-semibold text-white">Everything is encrypted</h3>
               <p className="text-xs text-[#8E95A5] mt-1 leading-relaxed">
-                Your passwords are locked with NIST-standard ASCON-128a authenticated encryption before writing to disk.
+                Your passwords are locked with AES-256-GCM authenticated encryption before writing to disk.
               </p>
             </div>
           </div>
@@ -426,7 +426,7 @@ export const LandingPage = () => {
             <div>
               <h3 className="text-sm font-semibold text-white">Only you have the key</h3>
               <p className="text-xs text-[#8E95A5] mt-1 leading-relaxed">
-                Your master passphrase never leaves your device unencrypted. We derive root keys with Argon2id (256 MiB).
+                Your master passphrase never leaves your device unencrypted. Keys are derived with Argon2id (64 MiB).
               </p>
             </div>
           </div>
@@ -436,9 +436,9 @@ export const LandingPage = () => {
               <RefreshCw className="w-4 h-4 text-[#F59E0B]" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">Recovery shares if you forget</h3>
+              <h3 className="text-sm font-semibold text-white">A recovery key if you forget</h3>
               <p className="text-xs text-[#8E95A5] mt-1 leading-relaxed">
-                When you create your vault, you receive 3 Asmuth-Bloom threshold shares. Any 2 reconstruct your vault keys.
+                When you create your vault, you receive a recovery key. Keep it safe: it lets you set a new password.
               </p>
             </div>
           </div>
@@ -518,7 +518,7 @@ export const LandingPage = () => {
                 <div className="text-sm font-semibold text-white group-hover:text-[#F59E0B] transition-colors">
                   Forgot my master password
                 </div>
-                <div className="text-xs text-[#8E95A5] mt-0.5">Use your 3 recovery codes to restore access</div>
+                <div className="text-xs text-[#8E95A5] mt-0.5">Use your recovery key to restore access</div>
               </div>
             </button>
           </div>
@@ -529,7 +529,7 @@ export const LandingPage = () => {
       <footer className="py-8 border-t border-[#1C2028]">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#4A5163]">
           <span className="font-semibold text-[#8E95A5]">LoKr — your passwords, your device, your control.</span>
-          <span className="font-mono">100% offline · Zero cloud · No telemetry</span>
+          <span className="font-mono">Runs locally · Zero cloud · No telemetry</span>
         </div>
       </footer>
 
@@ -561,7 +561,7 @@ export const LandingPage = () => {
               <div className="space-y-1.5">
                 <label className="text-xs text-[#8E95A5] flex items-center justify-between">
                   <span>Enter Master Passphrase / Key</span>
-                  <span className="text-[10px] font-mono text-[#2563EB]">ZERO-KNOWLEDGE</span>
+                  <span className="text-[10px] font-mono text-[#2563EB]">LOCAL ONLY</span>
                 </label>
                 <div className="relative">
                   <input
@@ -596,7 +596,7 @@ export const LandingPage = () => {
               {isModalUnlocking && (
                 <div className="text-[11px] font-mono text-[#2563EB] flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Deriving Argon2id (256 MiB) & Unwrapping DEK...</span>
+                  <span>Deriving key & unwrapping DEK...</span>
                 </div>
               )}
 
@@ -637,7 +637,7 @@ export const LandingPage = () => {
                 }}
                 className="text-[11px] text-[#3B82F6] hover:text-[#60A5FA] hover:underline cursor-pointer"
               >
-                Forgot your master key? Use emergency recovery shares →
+                Forgot your master key? Use your recovery key →
               </button>
             </div>
           </div>

@@ -4,7 +4,6 @@ import { Shield, RefreshCw, Loader2, KeyRound, ArrowLeft } from 'lucide-react';
 import { generatePassword } from '../services/webCryptoService';
 import { useVault } from '../context/VaultContext';
 import { EntropyMeter } from '../components/EntropyMeter';
-import { RecoverySharesModal } from '../components/RecoverySharesModal';
 import toast from 'react-hot-toast';
 
 export const SetupPage = () => {
@@ -15,10 +14,8 @@ export const SetupPage = () => {
     generatePassword({ length: 28, symbols: true, digits: true })
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sharesModalOpen, setSharesModalOpen] = useState(false);
-  const [generatedShares, setGeneratedShares] = useState([]);
 
-    const handleCompleteSetup = async () => {
+  const handleCompleteSetup = async () => {
     if (masterPassword.length < 12) {
       toast.error('Master password must be at least 12 characters');
       return;
@@ -37,11 +34,6 @@ export const SetupPage = () => {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleSharesConfirmed = () => {
-    setSharesModalOpen(false);
-    navigate('/vault');
   };
 
   return (
@@ -69,7 +61,7 @@ export const SetupPage = () => {
             <div>
               <h1 className="text-xl font-semibold text-white tracking-tight">Initialize Vault</h1>
               <p className="text-[10px] font-mono text-[#8E95A5]">
-                DEFINE MASTER PASSPHRASE & GENERATE ENCLAVE
+                CHOOSE A MASTER PASSPHRASE
               </p>
             </div>
           </div>
@@ -85,7 +77,7 @@ export const SetupPage = () => {
 
         <div className="space-y-5">
           <p className="text-xs text-[#8E95A5] leading-relaxed">
-            Generate or define your high-entropy master passphrase. This passphrase derives your <strong className="text-white">Argon2id (256 MiB RAM, 4 passes)</strong> root key and wraps your Data Encryption Key via <strong className="text-white">ASCON-128a (NIST SP 800-232 AEAD)</strong>.
+            Generate or type a master passphrase of at least 12 characters. <strong className="text-white">Argon2id (64 MiB, 3 passes)</strong> and BLAKE3 turn it into a key that protects your vault, which is encrypted with <strong className="text-white">AES-256-GCM</strong>.
           </p>
 
           {/* Master passphrase box */}
@@ -115,10 +107,10 @@ export const SetupPage = () => {
           <div className="p-3 bg-[#08090B] border border-[#212530] rounded-[6px] space-y-1 text-xs text-[#8E95A5]">
             <div className="flex items-center gap-2 text-white font-semibold">
               <KeyRound className="w-4 h-4 text-[#2563EB]" />
-              <span>Offline Threshold Disaster Recovery</span>
+              <span>Recovery Key</span>
             </div>
             <p className="text-[11px] leading-relaxed">
-              Upon initialization, an independent 16-byte Recovery Key will be split into 3 Asmuth-Bloom shares using the Chinese Remainder Theorem. You will be prompted to save them immediately.
+              You will be shown one recovery key, only once. Save it somewhere safe. It is the only way back in if you forget your passphrase.
             </p>
           </div>
 
@@ -144,14 +136,6 @@ export const SetupPage = () => {
         </div>
       </div>
 
-      {/* Recovery Shares Display Modal */}
-      <RecoverySharesModal
-        isOpen={sharesModalOpen}
-        onClose={handleSharesConfirmed}
-        shares={generatedShares}
-        title="Emergency Recovery Shares Generated"
-        subtitle="Asmuth-Bloom 2-of-3 Threshold Secret Sharing"
-      />
     </div>
   );
 };

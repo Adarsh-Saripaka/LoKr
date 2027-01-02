@@ -3,83 +3,57 @@ import { useNavigate } from 'react-router';
 import { ShieldCheck, KeyRound, Upload, ArrowRight, Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react';
 import { useVault } from '../context/VaultContext';
 import { EntropyMeter } from '../components/EntropyMeter';
-import { RecoverySharesModal } from '../components/RecoverySharesModal';
 import toast from 'react-hot-toast';
 
 export const RecoveryPage = () => {
   const navigate = useNavigate();
   const { recoverVault } = useVault();
 
-  const [sharesJsonText, setSharesJsonText] = useState('');
+  const [recoveryKeyText, setRecoveryKeyText] = useState('');
   const [newMasterPassword, setNewMasterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
 
-  const [newRotatedShares, setNewRotatedShares] = useState([]);
-  const [sharesModalOpen, setSharesModalOpen] = useState(false);
-
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setSharesJsonText((await file.text()).trim());
+    setRecoveryKeyText((await file.text()).trim());
   };
+
+  const showError = (message) => toast.error(message, {
+    style: { background: '#14171D', color: '#EF4444', border: '1px solid #EF4444', fontFamily: 'JetBrains Mono', fontSize: '12px' },
+  });
 
   const handleRecover = async (e) => {
     e.preventDefault();
-    const key = sharesJsonText.trim();
+    const key = recoveryKeyText.trim();
     if (!key) {
-      toast.error('Recovery key is empty');
+      showError('Recovery key is empty');
       return;
     }
-
-    if (!newMasterPassword || newMasterPassword.length < 12) {
-      toast.error('New master passphrase must be at least 12 characters long');
+    if (newMasterPassword.length < 12) {
+      showError('New master passphrase must be at least 12 characters long');
       return;
     }
-
     if (newMasterPassword !== confirmPassword) {
-      toast.error('New master passphrase and confirmation do not match');
+      showError('New master passphrase and confirmation do not match');
       return;
     }
 
     setIsRecovering(true);
     try {
       const res = await recoverVault(key, newMasterPassword);
-      if (res.success) {
-        window.prompt('Your new recovery key is:', res.recoveryKey);
-        toast.success('Vault reconstructed! New recovery key generated.', {
-          style: {
-            background: '#14171D',
-            color: '#22C55E',
-            border: '1px solid #22C55E',
-            fontFamily: 'JetBrains Mono',
-            fontSize: '12px',
-          },
-        });
-        navigate('/vault');
-      } else {
-        throw new Error(res.error || 'Recovery failed — invalid recovery key');
-      }
+      if (!res.success) throw new Error(res.error || 'Recovery failed');
+      window.prompt('Save your new recovery key:', res.recoveryKey);
+      toast.success('Vault recovered. New recovery key generated.');
+      navigate('/vault');
     } catch (err) {
-      toast.error(err.message || 'Recovery failed', {
-        style: {
-          background: '#14171D',
-          color: '#EF4444',
-          border: '1px solid #EF4444',
-          fontFamily: 'JetBrains Mono',
-          fontSize: '12px',
-        },
-      });
+      showError(err.message || 'Recovery failed');
     } finally {
       setIsRecovering(false);
     }
-  };
-
-  const handleSharesConfirmed = () => {
-    setSharesModalOpen(false);
-    navigate('/vault');
   };
 
   return (
@@ -111,9 +85,9 @@ export const RecoveryPage = () => {
               <KeyRound className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-white tracking-tight">Offline Threshold Recovery</h1>
+              <h1 className="text-xl font-semibold text-white tracking-tight">Vault Recovery</h1>
               <p className="text-[10px] font-mono text-[#8E95A5]">
-                ASMUTH-BLOOM CHINESE REMAINDER THEOREM RECONSTRUCTION
+                RECOVERY KEY
               </p>
             </div>
           </div>
@@ -128,26 +102,26 @@ export const RecoveryPage = () => {
         </div>
 
         <p className="text-xs text-[#8E95A5] leading-relaxed">
-          Provide any 2 of your 3 Asmuth-Bloom recovery shares to reconstruct the Recovery Key, unwrap your Data Encryption Key, and re-bind your vault under a new Master Passphrase.
+          Paste your recovery key and choose a new master passphrase. A new recovery key will be issued.
         </p>
 
         <form onSubmit={handleRecover} className="space-y-5">
-          {/* Recovery Shares Upload / Paste */}
+          {/* Recovery key upload / paste */}
           <div className="space-y-2 bg-[#08090B] border border-[#212530] p-4 rounded-[6px]">
             <div className="flex items-center justify-between text-xs font-mono text-[#8E95A5]">
-              <span className="uppercase text-white">RECOVERY SHARES (JSON ARRAY)</span>
+              <span className="uppercase text-white">RECOVERY KEY</span>
               <label className="flex items-center gap-1.5 text-[#2563EB] hover:text-[#60A5FA] cursor-pointer transition-colors">
                 <Upload className="w-3.5 h-3.5" />
-                <span>LOAD SHARES FILE</span>
+                <span>LOAD KEY FILE</span>
                 <input type="file" accept=".txt" onChange={handleFileUpload} className="hidden" />
               </label>
             </div>
 
             <textarea
-              rows={5}
-              value={sharesJsonText}
-              onChange={(e) => setSharesJsonText(e.target.value)}
-              placeholder={`[\n  { "index": 0, "modulus": "...", "residue": "..." },\n  { "index": 1, "modulus": "...", "residue": "..." }\n]`}
+              rows={2}
+              value={recoveryKeyText}
+              onChange={(e) => setRecoveryKeyText(e.target.value)}
+              placeholder="Paste your recovery key"
               className="w-full px-3 py-2 bg-[#14171D] border border-[#212530] text-xs font-mono text-[#F1F3F7] rounded-[4px] focus:outline-none focus:border-[#2563EB] transition-colors"
             />
           </div>
@@ -162,7 +136,7 @@ export const RecoveryPage = () => {
                 required
                 value={newMasterPassword}
                 onChange={(e) => setNewMasterPassword(e.target.value)}
-                placeholder="Enter new sovereign master passphrase (min 8 chars)..."
+                placeholder="Enter new sovereign master passphrase (min 12 chars)..."
                 className="w-full pl-4 pr-10 py-2.5 bg-[#14171D] border border-[#212530] text-xs font-mono text-[#F1F3F7] rounded-[4px] focus:outline-none focus:border-[#2563EB]"
               />
               <button
@@ -194,12 +168,12 @@ export const RecoveryPage = () => {
             {isRecovering ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>SOLVING CRT CONGRUENCE & RE-WRAPPING VAULT...</span>
+                <span>RE-WRAPPING VAULT KEY...</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>EXECUTE THRESHOLD RECOVERY</span>
+                <span>RECOVER VAULT</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -217,13 +191,6 @@ export const RecoveryPage = () => {
         </form>
       </div>
 
-      <RecoverySharesModal
-        isOpen={sharesModalOpen}
-        onClose={handleSharesConfirmed}
-        shares={newRotatedShares}
-        title="Vault Restored: Fresh Recovery Shares"
-        subtitle="Your old recovery shares have been permanently revoked"
-      />
     </div>
   );
 };

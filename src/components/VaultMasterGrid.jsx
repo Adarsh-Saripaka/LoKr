@@ -62,7 +62,7 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
             }
             else {
                 await onAddCipher(data);
-                toast.success('New cipher sealed into enclave', {
+                toast.success('New entry encrypted and saved', {
                     style: {
                         background: '#14171D',
                         color: '#22C55E',
@@ -122,7 +122,7 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
         {/* Mobile drawer backdrop */}
         {mobileDrawerOpen && (<div className="fixed inset-0 bg-black/70 backdrop-blur-sm lg:hidden z-30" onClick={() => setMobileDrawerOpen(false)}/>)}
 
-        {/* ═══ Pane 1: Enclave Navigation Sidebar (240px fixed on desktop) ═══ */}
+        {/* ═══ Pane 1: Navigation Sidebar (240px fixed on desktop) ═══ */}
         <div className={`fixed inset-y-0 left-0 z-40 lg:static lg:z-auto lg:flex lg:shrink-0 transition-transform duration-200 ${mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`} style={{ width: '240px' }}>
           <EnclaveNavPane activePartition={activePartition} onSelectPartition={p => {
             onSelectPartition(p);
@@ -187,5 +187,6 @@ export const VaultMasterGrid = ({ ciphers, activePartition, onSelectPartition, a
 
       {/* ─── Entropy Generator Modal ─── */}
       <GeneratorModal isOpen={isGeneratorModalOpen} onClose={() => setIsGeneratorModalOpen(false)}/>
+
     </div>);
 };

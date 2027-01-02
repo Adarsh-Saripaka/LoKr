@@ -98,7 +98,7 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
           {/* Partition & Category Selection */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Enclave Partition</label>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Partition</label>
               <select value={partitionId} onChange={e => setPartitionId(e.target.value)} className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-white rounded-[4px] focus:border-[#2563EB] outline-none">
                 {VAULT_PARTITIONS.map(p => (<option key={p.id} value={p.id}>
                     {p.name}
@@ -224,7 +224,7 @@ export const CipherEditModal = ({ isOpen, onClose, onSave, initialCipher, defaul
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Enclave Tags (Comma separated)</label>
+              <label className="text-[10px] uppercase font-mono text-[#8E95A5]">Tags (Comma separated)</label>
               <input type="text" value={tagsInput} onChange={e => setTagsInput(e.target.value)} placeholder="e.g. prod, aws, core, email" className="w-full px-3 py-2 bg-[#08090B] border border-[#212530] text-xs font-mono text-[#2563EB] rounded-[4px] focus:border-[#2563EB] outline-none"/>
             </div>
           </div>

@@ -1,9 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowLeft, ShieldCheck, AlertTriangle, RefreshCw, Clock, CheckCircle2, } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, AlertTriangle, Clock, CheckCircle2, } from 'lucide-react';
 import { useVault } from '../hooks/useVault';
 import { StatusPill } from '../components/StatusPill';
-import toast from 'react-hot-toast';
 export const AuditPage = () => {
     const navigate = useNavigate();
     const { ciphers, auditSummary, updateCipher } = useVault();
@@ -46,24 +45,6 @@ export const AuditPage = () => {
           >
             Landing Page
           </button>
-          <button 
-            type="button" 
-            onClick={() => {
-              toast.success('Live audit completed: All local ciphers validated', {
-                style: {
-                  background: '#14171D',
-                  color: '#22C55E',
-                  border: '1px solid #22C55E',
-                  fontFamily: 'JetBrains Mono',
-                  fontSize: '12px',
-                },
-              });
-            }} 
-            className="px-3.5 py-1.5 bg-[#14171D] border border-[#212530] hover:border-[#2563EB] text-[#2563EB] rounded-[4px] text-xs font-mono flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5"/>
-            <span>RE-RUN SCAN</span>
-          </button>
         </div>
       </header>
 
@@ -74,7 +55,7 @@ export const AuditPage = () => {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-[#22C55E]"/>
-              <span className="text-[10px] uppercase font-mono text-[#22C55E]">MASTER ENCLAVE HEALTH</span>
+              <span className="text-[10px] uppercase font-mono text-[#22C55E]">VAULT HEALTH</span>
             </div>
             <h2 className="text-xl font-semibold text-white">
               Overall Cryptographic Resilience:{' '}
@@ -84,7 +65,7 @@ export const AuditPage = () => {
             </h2>
             <p className="text-xs text-[#8E95A5] max-w-xl leading-relaxed">
               {auditSummary.overallScore >= 90
-            ? 'Your sovereign vault exhibits pristine cryptographic entropy. All core secrets utilize high-order character spaces with active hardware isolation.'
+            ? 'Your sovereign vault exhibits pristine cryptographic entropy. All core secrets utilize high-order character spaces.'
             : 'Security recommendations detected. Review vulnerable secrets and missing two-factor authenticators below.'}
             </p>
           </div>
@@ -107,7 +88,7 @@ export const AuditPage = () => {
           </div>
 
           <div className="p-4 bg-[#08090B] border border-[#212530] rounded-[6px] space-y-1">
-            <div className="text-[10px] font-mono text-[#8E95A5]">PRISTINE (256-BIT)</div>
+            <div className="text-[10px] font-mono text-[#8E95A5]">STRONG WITH 2FA</div>
             <div className="text-xl text-[#22C55E] font-mono font-bold">{auditSummary.pristineCount}</div>
             <div className="text-[10px] text-[#22C55E] font-mono">HIGH ENTROPY</div>
           </div>
