@@ -158,7 +158,7 @@ export const UnlockPage = () => {
               className="text-[#3B82F6] hover:text-[#60A5FA] hover:underline cursor-pointer flex items-center justify-center gap-1.5"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Forgot Master Passphrase? Use Recovery Key</span>
+              <span>Forgot Master Passphrase? Use Recovery Shares</span>
             </button>
 
             <div className="flex items-center justify-between text-[11px] text-[#8E95A5] pt-2 border-t border-[#212530]">
@@ -183,3 +183,4 @@ export const UnlockPage = () => {
     </div>
   );
 };
+

@@ -4,22 +4,30 @@ import { ShieldCheck, KeyRound, Upload, ArrowRight, Eye, EyeOff, Loader2, ArrowL
 import { useVault } from '../context/VaultContext';
 import { EntropyMeter } from '../components/EntropyMeter';
 import toast from 'react-hot-toast';
+import { combineShares } from '../recovery/shares';
+import { downloadShares } from '../recovery/downloadShares';
 
 export const RecoveryPage = () => {
   const navigate = useNavigate();
   const { recoverVault } = useVault();
 
-  const [recoveryKeyText, setRecoveryKeyText] = useState('');
+  const [shares, setShares] = useState([]);
   const [newMasterPassword, setNewMasterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
 
   const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setRecoveryKeyText((await file.text()).trim());
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    try {
+      const loaded = await Promise.all(files.map(async (f) => JSON.parse(await f.text())));
+      // Keep earlier picks, so shares from different folders can be added one at a time.
+      setShares((prev) => [...prev, ...loaded]);
+    } catch {
+      showError('One of these files is not a share file');
+    }
   };
 
   const showError = (message) => toast.error(message, {
@@ -28,9 +36,8 @@ export const RecoveryPage = () => {
 
   const handleRecover = async (e) => {
     e.preventDefault();
-    const key = recoveryKeyText.trim();
-    if (!key) {
-      showError('Recovery key is empty');
+    if (!shares.length) {
+      showError('Add your share files first');
       return;
     }
     if (newMasterPassword.length < 12) {
@@ -44,10 +51,15 @@ export const RecoveryPage = () => {
 
     setIsRecovering(true);
     try {
+      const key = await combineShares(shares);
       const res = await recoverVault(key, newMasterPassword);
       if (!res.success) throw new Error(res.error || 'Recovery failed');
-      window.prompt('Save your new recovery key:', res.recoveryKey);
-      toast.success('Vault recovered. New recovery key generated.');
+      try {
+        await downloadShares(res.recoveryKey, shares[0].n, shares[0].k);
+        toast.success('Vault recovered. New share files downloaded.');
+      } catch {
+        window.prompt('Could not create shares. Save your new recovery key:', res.recoveryKey);
+      }
       navigate('/vault');
     } catch (err) {
       showError(err.message || 'Recovery failed');
@@ -87,7 +99,7 @@ export const RecoveryPage = () => {
             <div>
               <h1 className="text-xl font-semibold text-white tracking-tight">Vault Recovery</h1>
               <p className="text-[10px] font-mono text-[#8E95A5]">
-                RECOVERY KEY
+                RECOVERY SHARES
               </p>
             </div>
           </div>
@@ -102,28 +114,27 @@ export const RecoveryPage = () => {
         </div>
 
         <p className="text-xs text-[#8E95A5] leading-relaxed">
-          Paste your recovery key and choose a new master passphrase. A new recovery key will be issued.
+          Add your share files and choose a new master passphrase. New shares will be issued and the old ones stop working on this vault.
         </p>
 
         <form onSubmit={handleRecover} className="space-y-5">
-          {/* Recovery key upload / paste */}
+          {/* Recovery share upload */}
           <div className="space-y-2 bg-[#08090B] border border-[#212530] p-4 rounded-[6px]">
             <div className="flex items-center justify-between text-xs font-mono text-[#8E95A5]">
-              <span className="uppercase text-white">RECOVERY KEY</span>
+              <span className="uppercase text-white">RECOVERY SHARES</span>
               <label className="flex items-center gap-1.5 text-[#2563EB] hover:text-[#60A5FA] cursor-pointer transition-colors">
                 <Upload className="w-3.5 h-3.5" />
-                <span>LOAD KEY FILE</span>
-                <input type="file" accept=".txt" onChange={handleFileUpload} className="hidden" />
+                <span>ADD SHARE FILES</span>
+                <input type="file" accept=".json" multiple onChange={handleFileUpload} className="hidden" />
               </label>
             </div>
 
-            <textarea
-              rows={2}
-              value={recoveryKeyText}
-              onChange={(e) => setRecoveryKeyText(e.target.value)}
-              placeholder="Paste your recovery key"
-              className="w-full px-3 py-2 bg-[#14171D] border border-[#212530] text-xs font-mono text-[#F1F3F7] rounded-[4px] focus:outline-none focus:border-[#2563EB] transition-colors"
-            />
+            <div className="flex items-center justify-between text-xs font-mono text-[#F1F3F7]">
+              <span>{shares.length} share file{shares.length === 1 ? '' : 's'} added{shares[0]?.k ? ` (${shares[0].k} needed)` : ''}</span>
+              {shares.length > 0 && (
+                <button type="button" onClick={() => setShares([])} className="text-[#EF4444] cursor-pointer">Clear</button>
+              )}
+            </div>
           </div>
 
           {/* New Master Passphrase */}

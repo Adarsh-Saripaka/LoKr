@@ -436,9 +436,9 @@ export const LandingPage = () => {
               <RefreshCw className="w-4 h-4 text-[#F59E0B]" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">A recovery key if you forget</h3>
+              <h3 className="text-sm font-semibold text-white">Recovery shares if you forget</h3>
               <p className="text-xs text-[#8E95A5] mt-1 leading-relaxed">
-                When you create your vault, you receive a recovery key. Keep it safe: it lets you set a new password.
+                When you create your vault, you receive share files. Bring enough of them together to set a new password.
               </p>
             </div>
           </div>
@@ -518,7 +518,7 @@ export const LandingPage = () => {
                 <div className="text-sm font-semibold text-white group-hover:text-[#F59E0B] transition-colors">
                   Forgot my master password
                 </div>
-                <div className="text-xs text-[#8E95A5] mt-0.5">Use your recovery key to restore access</div>
+                <div className="text-xs text-[#8E95A5] mt-0.5">Use your recovery shares to restore access</div>
               </div>
             </button>
           </div>
@@ -637,7 +637,7 @@ export const LandingPage = () => {
                 }}
                 className="text-[11px] text-[#3B82F6] hover:text-[#60A5FA] hover:underline cursor-pointer"
               >
-                Forgot your master key? Use your recovery key →
+                Forgot your master key? Use your recovery shares →
               </button>
             </div>
           </div>

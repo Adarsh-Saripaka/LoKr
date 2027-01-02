@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { ArrowLeft, Download, Upload, AlertTriangle, KeyRound, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useVault } from '../hooks/useVault';
 import toast from 'react-hot-toast';
+import { downloadShares, getSharePolicy } from '../recovery/downloadShares';
 
 const TOAST_STYLE_SUCCESS = {
   background: '#14171D', color: '#22C55E', border: '1px solid #22C55E',
@@ -94,8 +95,13 @@ export const SettingsPage = () => {
         setCpCurrent('');
         setCpNew('');
         setCpConfirm('');
-        window.prompt('Save your new recovery key:', res.recoveryKey);
-        toast.success('Master password changed. New recovery key generated!', { style: TOAST_STYLE_SUCCESS });
+        try {
+          const { n, k } = getSharePolicy();
+          await downloadShares(res.recoveryKey, n, k);
+          toast.success('Password changed. New share files downloaded.', { style: TOAST_STYLE_SUCCESS });
+        } catch {
+          window.prompt('Could not create shares. Save your new recovery key:', res.recoveryKey);
+        }
       } else {
         toast.error(res.error || 'Password change failed', { style: TOAST_STYLE_ERROR });
       }
@@ -154,8 +160,8 @@ export const SettingsPage = () => {
             <h2 className="text-sm font-semibold text-white">Change Master Password</h2>
           </div>
           <p className="text-xs text-[#8E95A5] leading-relaxed">
-            Changing the master password re-wraps your data key and issues a new recovery key.
-            The old recovery key stops working on this vault.
+            Changing the master password re-wraps your data key and issues new recovery shares.
+            The old shares stop working on this vault.
           </p>
           <form onSubmit={handleChangePassword} className="space-y-3">
             {/* Current password */}
