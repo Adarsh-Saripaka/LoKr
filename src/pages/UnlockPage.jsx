@@ -94,7 +94,7 @@ export const UnlockPage = () => {
         <form onSubmit={handleUnlock} className="space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[10px] uppercase font-mono text-[#8E95A5]">
-              <span>MASTER ENCLAVE PASSPHRASE</span>
+              <span>MASTER PASSPHRASE</span>
               <span className="text-[#2563EB]">LOCAL ONLY</span>
             </div>
 
