@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Copy, Check, RefreshCw, QrCode } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {copySecret} from '../services/clipboard';
+
 export const SecretReservoir = ({ value, label, isMaskedDefault = true, allowRegenerate = false, onRegenerate, showQr = false, onShowQr, multiline = false, className = '', }) => {
     const [isMasked, setIsMasked] = useState(isMaskedDefault);
     const [isCopied, setIsCopied] = useState(false);
     const handleCopy = (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(value);
+        copySecret(value);
         setIsCopied(true);
         toast.success('Secret committed to clipboard', {
             style: {

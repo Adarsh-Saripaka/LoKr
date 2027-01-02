@@ -3,6 +3,7 @@ import { ExternalLink, Star, Edit3, Trash2, Copy, Check, Globe, Tag, Lock, Chevr
 import { SecretReservoir } from './SecretReservoir';
 import { TotpPulseWheel } from './TotpPulseWheel';
 import { EntropyMeter } from './EntropyMeter';
+import {copySecret} from '../services/clipboard';
 import toast from 'react-hot-toast';
 export const CipherWorkspacePane = ({ cipher, onEdit, onDelete, onToggleFavorite, onRegenerateSecret, onNewCipher, className = '', }) => {
     const [copiedField, setCopiedField] = useState(null);
@@ -22,7 +23,7 @@ export const CipherWorkspacePane = ({ cipher, onEdit, onDelete, onToggleFavorite
       </main>);
     }
     const handleCopyText = (val, label) => {
-        navigator.clipboard.writeText(val);
+        copySecret(val);
         setCopiedField(label);
         toast.success(`${label} copied`);
         setTimeout(() => setCopiedField(null), 500);

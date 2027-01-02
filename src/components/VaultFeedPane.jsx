@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Search, Plus, Star, Copy, Check, Globe, Terminal, Cpu, Coins, FileText, UserCheck, Key, } from 'lucide-react';
+import {copySecret} from '../services/clipboard';
 import toast from 'react-hot-toast';
 export const VaultFeedPane = ({ ciphers, selectedCipherId, onSelectCipher, searchQuery, onSearchChange, onNewCipher, onToggleFavorite, className = '', }) => {
     const searchInputRef = useRef(null);
@@ -17,7 +18,7 @@ export const VaultFeedPane = ({ ciphers, selectedCipherId, onSelectCipher, searc
     }, []);
     const handleCopyPassword = (e, cipher) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(cipher.password);
+        copySecret(cipher.password);
         setCopiedId(cipher.id);
         toast.success(`Password for ${cipher.name} copied`);
         setTimeout(() => setCopiedId(null), 500);

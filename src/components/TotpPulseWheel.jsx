@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Copy, Check, Shield } from 'lucide-react';
 import { generateTOTP } from '../services/webCryptoService';
 import toast from 'react-hot-toast';
+import {copySecret} from '../services/clipboard';
+
 export const TotpPulseWheel = ({ secretKey, period: initialPeriod = 30, size = 'md', showCode = true, inline = false, className = '', }) => {
     const [totpData, setTotpData] = useState({
         code: '------',
@@ -42,7 +44,7 @@ export const TotpPulseWheel = ({ secretKey, period: initialPeriod = 30, size = '
         : code;
     const handleCopy = (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(code);
+        copySecret(code);
         setIsCopied(true);
         toast.success('TOTP code copied to clipboard', {
             style: {

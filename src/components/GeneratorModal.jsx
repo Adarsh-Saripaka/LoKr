@@ -3,6 +3,8 @@ import { X, RefreshCw, Copy, Check, Zap, } from 'lucide-react';
 import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey, generateTotpSecret, } from '../services/webCryptoService';
 import { EntropyMeter } from './EntropyMeter';
 import toast from 'react-hot-toast';
+import {copySecret} from '../services/clipboard';
+
 export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
     if (!isOpen)
         return null;
@@ -38,7 +40,7 @@ export const GeneratorModal = ({ isOpen, onClose, onApplySecret, }) => {
         setGeneratedSecret(result);
     };
     const handleCopy = () => {
-        navigator.clipboard.writeText(generatedSecret);
+        copySecret(generatedSecret);
         setIsCopied(true);
         toast.success('High-entropy secret copied', {
             style: {

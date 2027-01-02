@@ -4,6 +4,8 @@ import { ArrowLeft, RefreshCw, Copy, Check, Shield } from 'lucide-react';
 import { generatePassword, generatePassphrase, generateSeedPhrase, generateHexKey, generateTotpSecret } from '../services/webCryptoService';
 import { EntropyMeter } from '../components/EntropyMeter';
 import toast from 'react-hot-toast';
+import {copySecret} from '../services/clipboard';
+
 
 export const GeneratorPage = () => {
   const navigate = useNavigate();
@@ -39,7 +41,7 @@ export const GeneratorPage = () => {
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(generatedSecret);
+    copySecret(generatedSecret);
     setIsCopied(true);
     toast.success('Generated secret copied to clipboard', {
       style: {
